@@ -6,6 +6,15 @@ const STARTER = pkg('starter').credits
 const SHORT = SHORTEST.credits
 
 // 最小主路径：真实 UI 操作，mock 支付 + mock 生成，验证积分、视频、账单三处数据一致
+// 未登录点购买：弹登录窗（不整页跳 /sign-in），URL 停在定价页
+test('定价页未登录点购买：弹登录窗不跳转', async ({ page }) => {
+  await page.goto('/pricing')
+  await expect(page.getByTestId('nav-sign-in').or(page.getByTestId('account-menu'))).toBeVisible({ timeout: 15_000 })
+  await page.getByTestId('buy-starter').click()
+  await expect(page.getByTestId('sign-in-modal')).toBeVisible()
+  await expect(page).toHaveURL(/\/pricing$/)
+})
+
 test('新用户：登录 → 购买 → 生成 → 个人中心看到视频与账单', async ({ page }, testInfo) => {
   const shot = async (name: string) => testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 

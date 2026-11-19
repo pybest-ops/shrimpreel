@@ -1,20 +1,44 @@
 import { Check } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { anchorPrice, formatCreditPrice, formatPrice, packageMakes, sellingPlans, site, type SubscriptionPlan } from '#/config/site'
 import { useCheckout } from '#/lib/checkout'
 import { useContent } from '#/lib/i18n'
+import { useSession } from '#/lib/session'
 import { ErrorText, Spinner } from './ui'
+import { SignInModal } from './SignInModal'
 
 export function Pricing() {
   const c = useContent()
   const p = c.pricing
   const { buy, pending, error, checkoutPaused, paused, loading } = useCheckout()
+  const { user } = useSession()
+  // 未登录点购买：弹登录窗（不再整页跳 /sign-in），登录成功后自动继续买刚才选的套餐。
+  // useCheckout 里未登录跳 /sign-in 的分支保留作兜底（弹窗路径覆盖了定价页这个入口）
+  const [signInOpen, setSignInOpen] = useState(false)
+  const [pendingPackage, setPendingPackage] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (user && pendingPackage) {
+      buy(pendingPackage)
+      setPendingPackage(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, pendingPackage])
+
+  function handleBuy(id: string) {
+    if (!user) {
+      setPendingPackage(id)
+      setSignInOpen(true)
+      return
+    }
+    buy(id)
+  }
 
   function buyButton(id: string, primary: boolean, label: string) {
     return (
       <button
         type="button"
-        onClick={() => buy(id)}
+        onClick={() => handleBuy(id)}
         // 会话还在加载时 user 为空，此时点击会把已登录用户误送去登录页
         disabled={pending !== null || loading || paused}
         className={`${primary ? 'btn-primary' : 'btn-ghost'} mt-auto w-full`}
@@ -105,6 +129,18 @@ export function Pricing() {
       </div>
       <ErrorText code={error} />
       <p className="text-center text-xs text-muted">{p.note}</p>
+
+      {signInOpen && !user ? (
+        <SignInModal
+          redirect="/pricing"
+          onClose={() => {
+            setSignInOpen(false)
+            setPendingPackage(null)
+          }}
+          title={c.signIn.title}
+          body={c.signIn.body}
+        />
+      ) : null}
     </div>
   )
 }
