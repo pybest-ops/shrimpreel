@@ -1,5 +1,5 @@
 import { useRouterState } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { site } from '#/config/site'
 import { api, errorCode } from '#/lib/api'
 import { track } from '#/lib/attribution'
@@ -14,6 +14,19 @@ export function useCheckout() {
   const { user, config, loading } = useSession()
   const [pending, setPending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  // 从收银台按返回键回来时页面走 bfcache 恢复，pending 会被原样还原导致按钮一直 disabled；
+  // 成功路径靠跳转离开页面清不掉它，只能在 pageshow(persisted) 时重置
+  useEffect(() => {
+    const onPageshow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setPending(null)
+        setError(null)
+      }
+    }
+    window.addEventListener('pageshow', onPageshow)
+    return () => window.removeEventListener('pageshow', onPageshow)
+  }, [])
   // 后台暂停收款时所有人都看到说明；按钮只对管理员保持可点，便于验证
   const checkoutPaused = !!config?.notice.checkoutPaused
   const paused = checkoutPaused && user?.role !== 'admin'
