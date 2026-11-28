@@ -23,6 +23,8 @@ const FFMPEG_THREADS = Number(env.FFMPEG_THREADS || 1)
 const MAX_INPUT_BYTES = Number(env.MAX_INPUT_BYTES || 200 * 1024 * 1024)
 const MAX_DURATION_SECONDS = Number(env.MAX_DURATION_SECONDS || 120)
 const JOB_TIMEOUT_MS = Number(env.JOB_TIMEOUT_MS || 300_000)
+// 收到终止信号后，进行中的请求最多等到什么时候（毫秒），到点还没处理完就直接退出
+const SHUTDOWN_GRACE_MS = Number(env.SHUTDOWN_GRACE_MS || 10_000)
 const PREVIEW_SECONDS = 3
 const POSTER_AT_SECONDS = 1
 const AI_SOURCE_TYPE = 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia'
@@ -247,5 +249,19 @@ async function handle(req, res) {
 
 if (import.meta.main) {
   signer = await loadSigner()
-  createServer(handle).listen(PORT, () => console.log(`[postprocess] listening on :${PORT}, signer=${signer?.kind ?? 'missing'}`))
+  const server = createServer(handle).listen(PORT, () => console.log(`[postprocess] listening on :${PORT}, signer=${signer?.kind ?? 'missing'}`))
+  // 必须自己处理终止信号。镜像里 node 是 1 号进程，内核会丢弃 1 号进程没有登记处理程序的信号；而 @cloudflare/containers
+  // 的休眠（sleepAfter 到点）和 stop() 都只发 SIGTERM，不会强制结束。不处理的话容器永不休眠，一直按开机时长计费。
+  // 站点自己加的容器也要这样处理。
+  for (const signal of ['SIGTERM', 'SIGINT']) {
+    process.on(signal, () => {
+      console.log(`[postprocess] ${signal}, shutting down`)
+      // 不再接新连接，进行中的请求处理完就退出；空闲的 keep-alive 连接直接关掉，免得 server.close 等它们超时
+      server.close(() => process.exit(0))
+      server.closeIdleConnections()
+      // 休眠时没有进行中的请求（库只在请求都结束后才发信号）。部署下线时任务可能还在跑：最多等 SHUTDOWN_GRACE_MS，
+      // 到点还没完就直接退出，任务由队列重试。unref：没有进行中的请求时不靠这个定时器撑着进程
+      setTimeout(() => process.exit(0), SHUTDOWN_GRACE_MS).unref()
+    })
+  }
 }

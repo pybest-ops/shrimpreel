@@ -300,9 +300,16 @@ test('风格落地页：顶部嵌入预选该风格的生成器和样片，CTA �
       const types = await page.locator('script[type="application/ld+json"]').evaluateAll((els) => els.map((el) => JSON.parse(el.textContent ?? '{}')['@type']))
       expect(types.filter((t) => t === 'FAQPage')).toHaveLength(1)
     }
-    // 访客点生成器里的登录，回跳到本页
-    const signUp = new URL((await create.getByTestId('generator-sign-up').getAttribute('href'))!, ORIGIN)
-    expect(signUp.searchParams.get('redirect')).toBe(`${prefix}${path}`)
+    // 访客满足生成条件后，生成器在当前落地页打开登录弹窗
+    await create.getByTestId('photo-input').setInputFiles(PHOTO)
+    if (!solo(article!)) await create.getByTestId('photo-input-2').setInputFiles(PHOTO)
+    await create.getByTestId('consent').check()
+    await create.getByTestId('generator-sign-up').click()
+    const signInModal = page.getByTestId('sign-in-modal')
+    await expect(signInModal).toBeVisible()
+    await expect(page).toHaveURL(`${ORIGIN}${prefix}${path}`)
+    await page.keyboard.press('Escape')
+    await expect(signInModal).toHaveCount(0)
     // 其他风格入口：除本页风格外每个风格一项，有落地页的链到落地页
     if (multi) {
       const others = DISPLAY_STYLES.filter((s) => s.id !== style.id)
