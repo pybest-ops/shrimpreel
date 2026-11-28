@@ -18,6 +18,7 @@ export type ArticleMedia = {
 // 文章段落可选的表格（对比、规格），渲染在该段落的文字之后；第一列作为行标题
 export type ArticleTable = { head: string[]; rows: string[][] }
 // seoTitle 只覆盖搜索标题，页面 H1 仍显示完整文章问题。
+// steps 只在风格落地页（site.articles 的 landing）用：替换首页的三步流程，写本风格的上传要求和档位；双人风格的落地页必须写（tests/unit/styles.test.ts 核对）
 export type ArticleContent = {
   title: string
   seoTitle?: string
@@ -25,6 +26,7 @@ export type ArticleContent = {
   intro: string
   sections: Array<{ h: string; p: string[]; media?: ArticleMedia[]; table?: ArticleTable }>
   faq?: Array<{ q: string; a: string }>
+  steps?: Array<{ title: string; body: string }>
 }
 // FAQ 答案可附一条文章链接；锚文本用与文章标题不同的长尾词
 type FaqItem = { q: string; a: string; guide?: { article: ArticleKey; label: string } }
@@ -636,6 +638,7 @@ export function en(s: S) {
       related: 'Related guides',
       styleDemo: `See the ${k} routine in action`,
       faqTitle: 'FAQ',
+      otherStyles: `More ${k} styles`,
     },
     errors: {
       unauthorized: 'Please sign in first.',
