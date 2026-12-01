@@ -53,6 +53,67 @@
   color-scheme: dark;
 }
 
+/* clean：AI 工具站清爽默认风。纯白/浅灰画布 + 钴蓝强调、现代无衬线标题、规整圆角。
+   暗色组重写全部颜色，保证滑块、音频波形和上传框在高对比下清晰可读 */
+[data-skin='clean'] {
+  --font-display-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  --btn-radius: 0.625rem;
+  --card-radius: 1rem;
+  --field-radius: 0.625rem;
+  --btn-primary-bg: var(--accent);
+  --btn-primary-fg: var(--accent-fg);
+  --tab-active-bg: var(--accent);
+  --tab-active-fg: var(--accent-fg);
+  --step-bg: var(--accent);
+  --step-fg: var(--accent-fg);
+  --style-ring: var(--accent);
+  --accent-fg: #ffffff;
+  --logo-bg: linear-gradient(135deg, #2563eb, #06b6d4);
+  --logo-fg: #ffffff;
+  --footer-bg: #0f172a;
+  --footer-fg: #f8fafc;
+  --bg: #fafafa;
+  --bg-soft: #f1f5f9;
+  --card: #ffffff;
+  --fg: #0f172a;
+  --muted: #475569;
+  --line: #e2e8f0;
+  --ink: #0f172a;
+  --ink-fg: #ffffff;
+  --accent: #2563eb;
+  --accent-text: #1d4ed8;
+  --accent-2: #06b6d4;
+  --glow: rgb(37 99 235 / 0.1);
+  color-scheme: light;
+}
+
+[data-skin='clean'][data-theme='dark'] {
+  --btn-primary-bg: #2563eb;
+  --btn-primary-fg: #ffffff;
+  --tab-active-bg: #2563eb;
+  --tab-active-fg: #ffffff;
+  --step-bg: #2563eb;
+  --step-fg: #ffffff;
+  --style-ring: #3b82f6;
+  --accent-fg: #ffffff;
+  --footer-bg: #060911;
+  --footer-fg: #f8fafc;
+  --bg: #0b0f19;
+  --bg-soft: #111827;
+  --card: #161f30;
+  --fg: #f8fafc;
+  --muted: #94a3b8;
+  --line: #243044;
+  --ink: #f8fafc;
+  --ink-fg: #0b0f19;
+  --accent: #3b82f6;
+  --accent-text: #60a5fa;
+  --accent-2: #22d3ee;
+  --glow: rgb(59 130 246 / 0.14);
+  color-scheme: dark;
+}
+
 /* acid：锌黑 / 奶白 + 黄绿强调，无衬线粗标题，小圆角。
    [data-skin='acid'] 写在 classic 暗色之后，会盖掉它，所以暗色一组（特异性更高）要把颜色全部重写 */
 [data-skin='acid'] {
@@ -250,6 +311,17 @@
   }
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3.5 py-1.5 text-sm;
+  }
+  /* 透明图对比底纹（去背景工具站用） */
+  .bg-checkerboard {
+    background-color: var(--bg-soft);
+    background-image:
+      linear-gradient(45deg, var(--line) 25%, transparent 25%),
+      linear-gradient(-45deg, var(--line) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, var(--line) 75%),
+      linear-gradient(-45deg, transparent 75%, var(--line) 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
   }
   .prose-article h2 {
     @apply mt-10 mb-3 font-display text-2xl;

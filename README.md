@@ -4,7 +4,22 @@ English | [简体中文](README.zh-CN.md)
 
 Built by [浅水虾 (qianshuixia)](https://x.com/qianshuixia2026).
 
-An open-source template for "one photo → an AI video that follows a viral template" SaaS sites. Every trending keyword gets its own site: create a repo from this template, change the config, copy and media, and ship. Everything runs on Cloudflare: Workers + D1 + R2 + KV + Queues + Rate Limiting + Cron Triggers.
+An open-source multi-modal AI tool SaaS starter (**image / audio with multi-track stems / video**), built on the ShrimpReel Cloudflare stack (Workers + D1 + R2 + KV + Queues + Rate Limiting + Cron Triggers). The default demo site is **ClearFrame AI** (`clean` theme, centered workbench, interactive before/after slider, and one-click sample files that run the real upload and queue pipeline).
+
+## Multi-modal AI tool starter
+
+- **Scaffold a new site (`image` | `audio` | `video`)**:
+  ```bash
+  node scripts/new-site.mjs --keyword "Denoisa" --domain denoisa.com --modality audio --write
+  node scripts/new-site.mjs --keyword "Separate Vocals" --domain separate-vocals.com --modality audio --write
+  node scripts/new-site.mjs --keyword "ClearFrame" --domain clearframe.ai --modality image --write
+  ```
+- **Site-specific layer (zero-conflict template sync)**: `src/config/site.ts`, `src/content/*`, `src/tool/*`, `public/*`, `seed/`, `wrangler.jsonc`, `package.json` (enforced by `scripts/sync-plan.mjs`).
+- **Tool configuration & extension**:
+  - `site.tool`: configures `heroLayout` (`centered` / `split`), `input` (`image` / `audio` / `video` / `none`), `modes` (`fixed`, `per_minute`, or `tiers` billing + single/multi-file `outputs`), `pricingEstimate`, and before/after `samples` (`ImageCompare`, `AudioCompare` with A/B toggle & multi-track stems, `VideoCompare`).
+  - `site.features`: per-site toggles for `consentCheckbox`, `phoneUpload`, and `holidaySnow`.
+  - `src/tool/provider.ts`: site-layer provider hook. Set `VIDEO_PROVIDER=tool` in `wrangler.jsonc` and plug in Replicate, fal.ai, or a custom GPU endpoint without touching shared server files.
+  - `migrations/0024_tool_outputs.sql`: stores multi-output results in `outputs_json`, streamed via `GET /api/generations/:id/outputs/:key` with HTTP Range support and retention cleanup.
 
 https://github.com/user-attachments/assets/ce92074a-2a09-4a3e-b750-4b888d12abf8
 
@@ -60,52 +75,80 @@ npm run dev -- --host 127.0.0.1      # http://127.0.0.1:3000
 - Windows: start with `--host 127.0.0.1`, otherwise Playwright and other tools may resolve `localhost` to IPv6 and fail to connect. Stop the dev server before `npm install`, or locked `.wrangler` / miniflare files cause `EBUSY`.
 - `drainUnreadBody` in `src/server.ts` only runs in dev: with the current miniflare 5 beta, a Worker that responds without reading the request body breaks the next request on the same connection (500 `fetch failed`). After upgrading `@cloudflare/vite-plugin`, try removing it and run `npm run test:e2e` to check the CSRF tests.
 
-## Launching a site for a new keyword
+## Launching a new AI tool site (image / audio / video)
 
-Each keyword site is its own repository that tracks this template as `upstream`, so payment, security and framework fixes are made once in the template and merged into every site.
+Each tool site lives in its own repository tracking this starter template as `upstream`. Payment, credits, security and framework fixes happen once in the starter and merge cleanly into every site, while per-site config, copy, media and model adapters stay isolated in the site layer.
 
-With Claude Code, once the site repo exists (step 1) you can just say "new hot site: Moon Hop, the moon-jump dance on TikTok". The bundled `new-hot-site` skill (`.claude/skills/new-hot-site/`) covers steps 2–4 and the local part of step 7: it writes a site brief, runs the scaffolder, sets pricing, rewrites the copy in both languages, generates placeholder media, then runs typecheck, tests, build, seo:check and an offline doctor. It only touches per-site files and never commits or deploys. Missing information (final domain, licensed media, etc.) is left as `TODO(site): …` comments; `npm run doctor` lists them and blocks a production deploy (`APP_ENV=production`) while any remain.
-
-1. **Create the site repo**
+1. **Create the site repo (preserve shared git history for `git merge`)**:
    ```bash
-   git clone https://github.com/qianshuixia/shrimpreel.git moonhop && cd moonhop
+   git clone <your-starter-repo-url> denoisa && cd denoisa
    git remote rename origin upstream
-   git remote add origin git@github.com:<owner>/moonhop.git
+   git remote add origin git@github.com:<owner>/denoisa.git
    ```
-   Don't use GitHub's "Use this template": the new repo shares no history with the template, so `git merge upstream/main` won't work later. Forks of a public repo can't be private, so site repos usually aren't forks either.
-2. **Run the scaffolder**
-   ```bash
-   node scripts/new-site.mjs --keyword "Moon Hop" --domain moonhop.ai --keywords "AI dance video,Moon Hop filter"          # dry run
-   node scripts/new-site.mjs --keyword "Moon Hop" --domain moonhop.ai --keywords "AI dance video,Moon Hop filter" --write  # write
-   ```
-   It updates the following, then prints a checklist of what still has to be done by hand:
-   - `site.ts`: keyword, brand, domain, email, the default style's `id` (`styles[0].id`), article slugs, secondary keywords, publish/update dates; it also clears the previous site's verification tokens, IndexNow key and analytics IDs.
-   - `wrangler.jsonc`: resource names and the ratelimit `namespace_id`; D1/KV ids are reset to placeholders.
-   - `package.json`: `name`.
-   - Deletes `wrangler.staging.jsonc` (the template's own staging config).
+   Don't use GitHub's "Use this template": it strips shared history so `git merge upstream/main` won't work later.
 
-   Adjust credit packs (`packages`), the subscription switch and plans (`subscriptionsEnabled`, `plans`; set the switch to `false` to sell packs only), `durations` and `video.falModel` in `src/config/site.ts` as needed. A pack can set `anchorPriceCents` to show a struck-through regular price and a discount. Use only a price that pack was actually sold at (EU rules use the lowest price in the 30 days before the reduction); new sites usually leave it unset. Each pack on the pricing page shows "Makes N × Xs or M × Ys videos" (the longest and shortest lengths it can afford), and the grid follows the pack count when there are 2 or 4 packs. You can add a single-video pack that covers exactly the shortest length (for example 6 credits for $4.99) for people who want just one clip; when the balance is short, the generator's main button checks out the cheapest pack that covers it instead of sending the user to the pricing page first.
-3. **Rewrite the copy** in `src/content/en.ts` and `src/content/zh.ts`. Copy uses variables such as `{keyword}`. For every keyword, rewrite at least hero, whatIs, ideas, FAQ and both articles, and cover the secondary keywords naturally in the home page body. Rewrite the home page `problem` and `withWithout` blocks for the new trend, or set them to `null` to hide them. The `specs` block lists one fact per row (photo requirements, lengths, format, price); AI answers often quote such spec lists, so keep the values in line with `site`. Swapping only the keyword across the whole site can be treated by Google as [scaled content abuse](https://developers.google.com/search/docs/essentials/spam-policies#scaled-content).
-   - **Articles**: add an entry to `articles` in `site.ts` (`key`, `slug`, publish and update dates, optional `related`), then add the same key under `articles` in every locale's content file; typecheck fails if one is missing. The optional `cover` is a 1200×630 image under `public/`, shown on the `/guides` card and at the top of the article and used as that article's `og:image` and Article `image`; without it the card has no image and sharing falls back to `public/og.png`. `node scripts/article-cover.mjs public/guides/<slug>.jpg --tag Guide --title "Short headline" public/demo/original.mp4@1 public/demo/ai1.mp4@2` builds one from frames of the site's own videos (or an image), with a headline, a tag and the brand name; `--layout` picks `row`, `before-after` (photo → video), `vs`, `hero`, `grid` or `full` (one wide image). Options are listed at the top of the script; it renders with Playwright's Chromium and needs ffmpeg for video frames. The article lives at `/<slug>` and is added to `/guides`, the sitemap and other articles' related links automatically. Optional `style` (a `styles[].id`) shows that style's original and AI sample videos after the intro and makes the closing button open `/?style=<id>#create` with the style preselected; an unknown id is ignored. Add `landing: true` as well to turn the article into that style's landing page: the generator (with the style preselected) and the style's sample videos sit at the top, followed by the body, the three steps, the FAQ and links to the other styles (to their landing pages when they have one); the steps and the closing button stay on the page (`#create`), the breadcrumb is Home → page, a signed-out visitor comes back to the page after signing in, and the home page's "Made with" links the style name to it (also on a single-style site). The three steps are the home page's unless the article's content sets its own `steps` (`[{ title, body }]`); the home page's steps describe one solo photo and the site-wide `durations`, so a landing page for a two-photo style, or for a style with its own `durations`, must set `steps` in every locale (a unit test checks). The steps describe the page's own style; after a visitor switches style in the generator, its upload slots and length cards show what that style needs. A landing page doesn't show the `cover` image; the cover is still the share image, `Article.image` and the guide card picture. Optional `faq` (`[{ q, a }]` on the article's content in each locale) renders a collapsible FAQ after the body and adds FAQPage structured data. A section can also carry an optional `table` (`{ head, rows }`), rendered after its paragraphs with the first column as row headers; use it for comparisons and spec sheets. `trend` and `howTo` are linked from the home page; keep them. Aim for at least one pillar page of 1,200+ words plus 4–6 long-tail pages (tutorials, ideas, troubleshooting, comparisons) per site.
-     Article sections can optionally include `media`: images (`type`, `src`, `alt`, `caption`, `width`, `height`) or videos (the same fields plus `poster`). Videos use native controls, do not autoplay, and defer loading until requested. Optional `seoTitle` shortens the search title without changing the H1. Keep footage attribution and test limitations in the article.
-   - Copy is code-split per locale, so the browser only downloads the current language (legal pages included). Components call `getContent(locale)` as usual; only code that needs copy outside the root route and before rendering has to `await loadContent(locale)` first.
-   - Adding a locale: register it in `LOCALES` and `LOCALE_META` in `site.ts`, create `src/content/<locale>.ts` (same type as `en.ts`), and add a dynamic import to `loaders` in `src/lib/i18n.ts`. Email templates are typed per locale as well, so typecheck lists what else needs translating.
-4. **Replace the media**
-   - `seed/templates/<style id>-<seconds>s.mp4`: source videos for generation, one per duration for every style (`site.styles[].sources`); upload them to `templates/` in R2 after deploying. A costume variant (the same dance in a different outfit and scene) can point at another style's source files and change only the `scene.frame` first frame. Every style that shares a source video needs its own, different first frame (a unit test checks this); otherwise the styles produce the same video.
-   - `seed/templates/<style id>-<seconds>s.m4a` (optional): background music, one AAC file per duration for a style (`site.styles[].music`, keys = `durations[].id`, `null` by default). When set, after the video is stored in R2 the server replaces the video's audio track with this music in pure JS (`mediabunny`; the video stream is copied packet by packet, not re-encoded), before moderation and the XMP label. Each file should be as long as its duration and fade out at the end; audio past the video's end is dropped. Upload them like the source videos, with `--content-type audio/mp4`. On any failure (file missing in R2, video over 48 MB, unreadable MP4) the video is left as the provider made it and the job still succeeds. You must own a commercial license for the music (for example AI music you generated under terms that allow commercial use), never someone else's song. If your site copy says the videos are silent, update it.
-   - `public/demo/*`: home page demo videos and posters. They must be your own or licensed, with the source credited in `site.styles[].examples.*.credit`.
-   - `public/og.png`, `public/favicon.svg`.
-   - **Multiple dance styles** (optional): add more entries to `site.styles`. Each has an `id` (written to `generations.template_id`, don't change it once published), `sources` (one file per `durations[].id`), `prompt` (`null` = `video.yir.prompt` / `video.nanoapi.prompt`), `scene` (yir two-step `{ frame, prompt }`, `null` = single step) and `examples` (`original`, `aiVersions`, `madeWith`). Optional per style: `photos: 2` (a two-person style: photo 1 is the person on the left of the source video, photo 2 the right; the generator shows two upload zones), `provider` (`'fal' | 'yir' | 'nanoapi'`, pins the style to one provider instead of `VIDEO_PROVIDER`; its secrets must be set too) and `durations` (`[{ id, seconds, credits, isFull? }]`, this style's own length options instead of `site.durations`; ids must be unique across the site, and `sources` and `music` are keyed by them). `photos: 2` needs a provider that takes several images, currently only `nanoapi`; fal and yir fail such a task. The first style is the default (used when a request has no `styleId`). Set `site.featuredStyleId` to another style's id to feature it: the home hero tabs and the generator select it by default and list it first, for example a new trend style. Add `styles['<id>'] = { name, tagline }` to `en.ts` and `zh.ts`. With one style the UI shows no style picker; with several, the generator gets a picker (`/?style=<id>` preselects), the home hero gets style tabs and "Made with" shows one row per style.
-   - **Multiple people** (optional, `VIDEO_PROVIDER=haomao` only): give a style `seats: [{ id, target }, …]`. The first seat is the required lead, the rest are optional, one photo per seat, same price. `target` describes, in English, the person in the source video who gets replaced (looks, outfit, position); the prompt is built from the seats the user actually filled as "Replace <target> in video 1 with the person in image N", with the lead as image 1 and optional seats following in order, and empty seats keep the source video's person. The style's `prompt` is not used then. Add `seats: { <seat id>: { name, hint } }` and an optional `seatsNote` to `styles['<id>']` in `en.ts` and `zh.ts`. The lead photo stays in `generations.upload_id` and optional seats go to `generation_seats` (migration 0016); photo cleanup, takedowns (all photos of the reported clip are removed and blocked together) and data export cover the optional seats. The generator shows one large lead tile plus optional tiles; the API rejects unknown seats (`invalid_seat`), the same photo in two seats (`duplicate_photo`, by sha256) and providers without multi-image support (`seats_unsupported`). Keep real people out of the source video: first make a "clean base" with Seedance that swaps everyone in it for fictional people, then use that as the source.
-   - `node scripts/generate-placeholder-media.mjs` (requires ffmpeg) regenerates original placeholder media, named after `site.styles[].sources` and the brand. Delete the old style's files from `seed/templates/` afterwards.
-5. **Set `vars` in `wrangler.jsonc`**: `SITE_URL`, `APP_ENV=production`, `PAYMENT_PROVIDER`, `VIDEO_PROVIDER`, `MODERATION_PROVIDER`, `TURNSTILE_SITE_KEY`, `ADMIN_EMAILS`, `EMAIL_FROM`, `*_PRODUCTS`, `GOOGLE_CLIENT_ID`; write the D1/KV ids back after creating the resources (see below).
-6. **Create products with your payment provider**: one one-time product per credit pack and one subscription product per plan, with the product ids in `WAFFO_PRODUCTS`, `DODO_PRODUCTS` or `STRIPE_PRODUCTS` (Stripe takes Price ids, `price_...`), e.g. `{"starter":"prod_xxx","party":"prod_yyy","squad":"prod_zzz","monthly":"prod_aaa","yearly":"prod_bbb"}`. Waffo subscriptions also need `WAFFO_STORE_ID` for the customer portal; with the subscription switch off, the setup scripts skip plan products. For Waffo, `node scripts/waffo-setup.mjs --store STO_xxx --apply` creates them in bulk; for Dodo, `node scripts/dodo-setup.mjs --apply --write-dev-vars` (add `--webhook <url>` to also create the webhook and write its signing secret to `.dev.vars`; when several sites share one Dodo business, add `--brand <brand_id>` so the products belong to this site's brand and checkout shows its name and logo); for Stripe, `node scripts/stripe-setup.mjs --apply --write-dev-vars` with the same `--webhook` option. Prices on the site are display-only; the provider's dashboard is what actually gets charged, so keep them in sync.
-7. **Verify locally**: `npm run typecheck && npm test && npm run test:e2e && npm run seo:check`, then deploy (`npm run deploy` runs the pre-deploy check first, see below).
-8. **After launch**
-   - Run `npm run seo:check -- --base https://<domain> --production`.
-   - Verify the site in Search Console and Bing Webmaster Tools and submit `https://<domain>/sitemap.xml`.
-   - If `site.seo.indexNowKey` is set, run `npm run seo:indexnow -- --submit`.
-   - With Claude Code, the `launch-audit` skill runs these checks and the remaining launch checklist in one go (see "Deploying to Cloudflare").
+2. **Run the multi-modal scaffolder** (`--modality` accepts `image`, `audio`, or `video`; defaults to `image`):
+   ```bash
+   # Preview changes without writing files
+   node scripts/new-site.mjs --keyword "Denoisa" --domain denoisa.com --modality audio
+
+   # Apply changes
+   node scripts/new-site.mjs --keyword "Denoisa" --domain denoisa.com --modality audio --write
+   ```
+   It updates the following and prints a modality-specific checklist:
+   - `src/config/site.ts`: keyword, brand, logo, domain, support email, `tool.heroLayout` (`centered` for image/audio, `split` for video), `tool.outputKind`, `tool.input.kind`, `tool.pricingEstimate.unit`, `features.consentCheckbox`, `features.phoneUpload`, article slugs, secondary keywords, publish/update dates, and clears old verification/analytics IDs.
+   - `wrangler.jsonc`: Worker/D1/R2/Queue resource prefixes, unique `ratelimits[].namespace_id`, `EMAIL_FROM`, and resets D1/KV ids to placeholders.
+   - `package.json`: `name`, and removes the starter's own `wrangler.staging.jsonc`.
+
+3. **Tune `src/config/site.ts` for your tool**:
+   - **Input rules (`site.tool.input`)**:
+     - Image sites: `contentTypes: ['image/jpeg', 'image/png', 'image/webp']`, `maxBytes: 10MB`, optional `imageConstraints`.
+     - Audio sites (e.g. `denoisa`, `separate-vocals`): `contentTypes: ['audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/flac', 'audio/ogg']`, `maxBytes: 50MB`, `maxDurationSeconds` (e.g. 1800), `imageConstraints: null`.
+   - **Modes & billing (`site.tool.modes`)**:
+     - `fixed`: flat credits per run (background removal, image upscaling).
+     - `per_minute`: ceiling per-minute credits from media duration with optional `minCredits` (audio denoise, vocal separation).
+     - `tiers`: selectable quality/length tiers.
+     - `outputs`: declare 1 output for single-file tools or multiple outputs (e.g. `vocals` + `instrumental` or 4 stems) for multi-track players and per-track downloads.
+   - **Pricing & appearance**: adjust `packages` (optional real historical `anchorPriceCents`), `subscriptionsEnabled` / `plans`, `tool.pricingEstimate`, `theme` (`clean` / `classic` / `acid` / `holiday`), and `site.features` (`consentCheckbox`, `phoneUpload`, `holidaySnow`).
+
+4. **Rewrite bilingual copy (`src/content/en.ts` and `src/content/zh.ts`)**:
+   - Update `tool.modes`, `tool.samples` (including multi-track `tracks` labels for audio stem tools), `hero`, `madeWith`, `howTo`, `whatIs`, `specs`, `features`, `ideas` (use cases), `faq`, and core guides (`articles.trend`, `articles.howTo`) while naturally covering `site.seo.secondaryKeywords`. Set optional `problem`, `withWithout`, or `specs` to `null` to hide them.
+   - Swapping only the keyword can trigger Google's [scaled content abuse](https://developers.google.com/search/docs/essentials/spam-policies#scaled-content) policy. Add long-tail guides in `site.articles` (supports `cover`, `media`, `table`, `faq`, and `landing: true` feature landing pages).
+
+5. **Replace showcase & sample assets (`public/`)**:
+   - Replace `public/demo/*` with your own or licensed assets and update `site.tool.samples`:
+     - Image (`kind: 'image'`): set `before` / `after` (add `checkerboard: true` for background removers) and optional `tryFile` for one-click real queue trials inside the workbench.
+     - Audio (`kind: 'audio'`): set `before.src` and `after[]` (1 track for denoise A/B toggle, 2+ tracks for synchronized multi-track stem mute/mix) plus optional `tryFile`.
+     - Video (`kind: 'video'`): set `before` / `after` clips and upload source videos from `seed/templates/` to R2 `templates/`.
+   - Replace `public/og.png` (1200×630) and `public/favicon.svg`.
+
+6. **Wire your real AI inference provider (`src/tool/provider.ts`)**:
+   - Local dev defaults to `VIDEO_PROVIDER=mock`, which outputs real modality-matched files so you can test the entire UI, queue, credits and checkout locally for free.
+   - For production, implement `createToolProvider(env)` in `src/tool/provider.ts` (Replicate, fal.ai image/audio models, or your own GPU service returning single or multi-file `outputs[]`), and set `"VIDEO_PROVIDER": "tool"` in `wrangler.jsonc` (set `MODERATION_PROVIDER="none"` for audio sites if image moderation isn't needed).
+   - Video sites can also use the built-in `fal`, `yir`, `nanoapi`, or `haomao` providers directly.
+   - Store API secrets (`REPLICATE_API_TOKEN`, `TOOL_API_KEY`, `FAL_KEY`, etc.) in `.dev.vars` locally and upload via `wrangler secret put` or `scripts/sync-secrets.mjs`.
+
+7. **Provision Cloudflare resources & payment products**:
+   - Create D1, R2, KV, Queues (including DLQ) and R2 lifecycle rules, then fill `database_id`, `KV id` and production `vars` in `wrangler.jsonc` (see "Deploying to Cloudflare" below).
+   - Create credit pack and subscription products in your payment dashboard and write IDs into `WAFFO_PRODUCTS`, `DODO_PRODUCTS`, or `STRIPE_PRODUCTS`:
+     - Waffo: `node scripts/waffo-setup.mjs --store STO_xxx --apply` (`WAFFO_STORE_ID` required for subscriptions); webhook → `https://<domain>/api/webhooks/waffo`.
+     - Dodo: `node scripts/dodo-setup.mjs --apply --write-dev-vars --webhook https://<domain>/api/webhooks/dodo` (add `--brand <brand_id>` if sharing a business).
+     - Stripe: `node scripts/stripe-setup.mjs --apply --write-dev-vars --webhook https://<domain>/api/webhooks/stripe`.
+
+8. **Verify locally & deploy**:
+   ```bash
+   npm run seed:local                                # apply local D1 migrations (incl. 0024_tool_outputs.sql)
+   npm run typecheck && npm test && npm run build    # typecheck, unit tests & production build
+   npm run seo:check                                 # run against local dev server to verify SSR SEO
+   npm run db:migrate:remote                         # apply D1 migrations to remote before deploy
+   npm run deploy                                    # runs npm run doctor first, then deploys
+   ```
+   Once your custom domain is bound, set `"workers_dev": false` and `"preview_urls": false` in `wrangler.jsonc`.
+
+9. **Post-launch verification & indexing**:
+   - Production read-only smoke test: `SMOKE_BASE_URL=https://<domain> npm run test:smoke`
+   - Production SEO audit: `npm run seo:check -- --base https://<domain> --production`
+   - Verify the domain in Google Search Console and Bing Webmaster Tools, submit `https://<domain>/sitemap.xml`, and run `npm run seo:indexnow -- --submit` if `site.seo.indexNowKey` is configured.
 
 ### Merging template updates into a site
 
@@ -124,8 +167,7 @@ npm run db:migrate:remote   # before deploying, if the template added files to m
 - The plan uses the template's latest `scripts/sync-plan.mjs` and lists the sync base, new template commits, changes grouped by layer (shared code / site layer / removed in sites / lockfile), files changed on both sides, shared files the site has changed, new migrations, and new vars and secrets. `--json` prints machine-readable output.
 - The base is `git merge-base HEAD upstream/main`, so sync only with `git merge`. Squashing, rebasing or cherry-picking template commits leaves the base where it was, and the next plan lists already-merged commits again.
 - End the merge commit message with `Template-sync: <template commit sha>` (the plan prints it); `git log --grep "Template-sync:"` lists past syncs.
-
-- Keep site-specific changes in `src/config/site.ts`, `src/content/*`, `public/*`, `seed/`, `wrangler.jsonc` and the `name` in `package.json`. Keep everything else identical to the template: fix shared code in the template and merge it into each site rather than patching one site.
+- Keep site-specific changes in `src/config/site.ts`, `src/content/*`, `src/tool/*`, `public/*`, `seed/`, `wrangler.jsonc` and the `name` in `package.json`. Keep everything else identical to the template: fix shared code in the template and merge it into each site rather than patching one site.
 - When those files conflict, keep the site's values and take the template's new keys; typecheck reports missing copy keys.
 - If the template changed `wrangler.staging.jsonc`, the site gets a modify/delete conflict; resolve it with `git rm wrangler.staging.jsonc`.
 

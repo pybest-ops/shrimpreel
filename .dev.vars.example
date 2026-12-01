@@ -18,6 +18,9 @@ YIR_API_KEY=
 NANOAPI_API_KEY=
 # haomaotoken 视频服务（VIDEO_PROVIDER=haomao 时必填）
 HAOMAO_API_KEY=
+# 自定义工具服务商常用密钥（VIDEO_PROVIDER=tool，在 src/tool/provider.ts 里按需读取）
+REPLICATE_API_TOKEN=
+TOOL_API_KEY=
 # 图片审核（MODERATION_PROVIDER=openai 时必填）
 OPENAI_API_KEY=
 # Turnstile（vars.TURNSTILE_SITE_KEY 非空时必填）

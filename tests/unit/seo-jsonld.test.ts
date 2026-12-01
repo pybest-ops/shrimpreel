@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ARTICLES, sellingPlans, site } from '#/config/site'
+import { ARTICLES, TOOL_SAMPLES, sellingPlans, site } from '#/config/site'
 import { en } from '#/content/en'
 import { anchorId } from '#/lib/anchor'
 import { homeJsonLd, pricingJsonLd } from '#/lib/seo'
@@ -29,6 +29,12 @@ describe('价格结构化数据', () => {
     expect(app.offers.lowPrice).toBe((site.seo.hasFreeTier ? 0 : Math.min(...prices)).toFixed(2))
     expect(app.offers.highPrice).toBe(Math.max(...prices).toFixed(2))
     expect(app.offers.offerCount).toBe(prices.length + (site.seo.hasFreeTier ? 1 : 0))
+  })
+
+  it('首页仅在包含视频样例或视频输出模态时附带 VideoObject', () => {
+    const graph = homeJsonLd('en', 'description', { name: 'video', description: 'video' })['@graph'] as Array<Record<string, unknown>>
+    const hasVideo = TOOL_SAMPLES.some((s) => s.kind === 'video') || site.tool.outputKind === 'video'
+    expect(graph.some((item) => item['@type'] === 'VideoObject')).toBe(hasVideo)
   })
 
   it('价格页列出每个 Offer，名称和价格与配置一致', () => {

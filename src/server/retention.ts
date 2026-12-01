@@ -1,4 +1,5 @@
 import { site } from '#/config/site'
+import { parseStoredOutputs } from './http'
 
 const DAY_MS = 86400_000
 // 手机传图中转对象（handoff.ts）：没被取走的最长保留 1 小时
@@ -44,17 +45,24 @@ export async function sweepExpiredMedia(env: Env, options: SweepOptions = {}) {
   if (site.retention.outputDays > 0) {
     const cutoff = new Date(now - site.retention.outputDays * DAY_MS).toISOString()
     const rows = await env.DB.prepare(
-      `SELECT id, output_r2_key, share_poster_key FROM generations WHERE status = 'succeeded' AND output_r2_key IS NOT NULL AND completed_at < ? ${userFilter}
+      `SELECT id, output_r2_key, outputs_json, share_poster_key FROM generations
+       WHERE status = 'succeeded' AND (output_r2_key IS NOT NULL OR outputs_json IS NOT NULL) AND completed_at < ? ${userFilter}
        LIMIT ${BATCH}`,
     )
       .bind(cutoff, ...userParams)
-      .all<{ id: string; output_r2_key: string; share_poster_key: string | null }>()
+      .all<{ id: string; output_r2_key: string | null; outputs_json: string | null; share_poster_key: string | null }>()
     if (rows.results.length) {
-      // 分享封面随成片一起删；share_id 保留，分享链接显示“已过期”（410）而不是 404
-      await env.MEDIA.delete(rows.results.flatMap((r) => (r.share_poster_key ? [r.output_r2_key, r.share_poster_key] : [r.output_r2_key])))
+      // 清理主输出、多轨/多文件 outputs_json 里的全部 R2 对象以及分享封面
+      const keys = new Set<string>()
+      for (const r of rows.results) {
+        if (r.output_r2_key) keys.add(r.output_r2_key)
+        if (r.share_poster_key) keys.add(r.share_poster_key)
+        for (const out of parseStoredOutputs(r.outputs_json)) keys.add(out.r2Key)
+      }
+      if (keys.size) await env.MEDIA.delete([...keys])
       const ids = rows.results.map((r) => r.id)
       await env.DB.prepare(
-        `UPDATE generations SET output_r2_key = NULL, share_poster_key = NULL, expired_at = ?, updated_at = ? WHERE id IN (${ids.map(() => '?').join(',')})`,
+        `UPDATE generations SET output_r2_key = NULL, outputs_json = NULL, share_poster_key = NULL, expired_at = ?, updated_at = ? WHERE id IN (${ids.map(() => '?').join(',')})`,
       )
         .bind(stamp, stamp, ...ids)
         .run()

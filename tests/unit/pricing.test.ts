@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anchorPrice, cheapestPackageCovering, packageMakes, site, type CreditPackage } from '#/config/site'
+import { anchorPrice, cheapestPackageCovering, packageEstimate, packageMakes, site, type CreditPackage } from '#/config/site'
 
 const pack = (fields: { priceCents: number; anchorPriceCents?: number }) => ({ id: 'starter', credits: 20, currency: 'USD', ...fields }) as unknown as CreditPackage
 
@@ -41,6 +41,19 @@ describe('packageMakes', () => {
       { videos: 2, seconds: longest.seconds },
       ...(longest.id === shortest.id ? [] : [{ videos: Math.floor(credits / shortest.credits), seconds: shortest.seconds }]),
     ])
+  })
+})
+
+// 工具站积分包估算：按 site.tool.pricingEstimate 换算可处理数量
+describe('packageEstimate', () => {
+  it('按单位积分折算，不够一个单位时返回 null', () => {
+    const est = site.tool.pricingEstimate
+    if (!est) {
+      expect(packageEstimate(100)).toBeNull()
+      return
+    }
+    expect(packageEstimate(est.creditsPerUnit - 1)).toBeNull()
+    expect(packageEstimate(est.creditsPerUnit * 3)).toEqual({ count: 3, unit: est.unit })
   })
 })
 

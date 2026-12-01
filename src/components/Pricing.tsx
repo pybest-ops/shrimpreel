@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { anchorPrice, formatCreditPrice, formatPrice, packageMakes, sellingPlans, site, type SubscriptionPlan } from '#/config/site'
+import { anchorPrice, formatCreditPrice, formatPrice, packageEstimate, packageMakes, sellingPlans, site, type SubscriptionPlan } from '#/config/site'
 import { useCheckout } from '#/lib/checkout'
 import { useContent } from '#/lib/i18n'
 import { useSession } from '#/lib/session'
@@ -88,7 +88,8 @@ export function Pricing() {
           const info = p.packages[pack.id] ?? { name: pack.id, tagline: '' }
           const highlight = 'highlight' in pack && pack.highlight
           const anchor = anchorPrice(pack)
-          const makes = packageMakes(pack.credits)
+          const estimate = packageEstimate(pack.credits)
+          const makes = estimate ? [] : packageMakes(pack.credits)
           return (
             <div
               key={pack.id}
@@ -114,7 +115,13 @@ export function Pricing() {
               </p>
               <p className="mt-1 text-sm font-semibold">{p.credits(pack.credits)}</p>
               <p className="text-xs text-muted" data-testid={`package-unit-price-${pack.id}`}>{p.perCredit(formatCreditPrice(pack.priceCents, pack.credits, pack.currency))}</p>
-              {makes.length ? <p className="text-xs text-muted">{p.makes(makes)}</p> : null}
+              {estimate ? (
+                <p className="text-xs text-muted" data-testid={`package-estimate-${pack.id}`}>
+                  {p.estimate(estimate)}
+                </p>
+              ) : makes.length ? (
+                <p className="text-xs text-muted">{p.makes(makes)}</p>
+              ) : null}
               <ul className="my-6 space-y-2.5 text-sm">
                 {p.bullets.map((bullet) => (
                   <li key={bullet} className="flex items-start gap-2">

@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
-import { ARTICLES, DEFAULT_LOCALE, LOCALES, STYLES, formatPrice, localePath, sellingPlans, site, stylePhotoCount } from '#/config/site'
-import type { Style, StyleDuration } from '#/config/site'
+import { ARTICLES, DEFAULT_LOCALE, LOCALES, TOOL_MODES, formatPrice, localePath, sellingPlans, site } from '#/config/site'
+import type { BillingRule, ToolMode } from '#/config/site'
 import { absoluteUrl, loadContent } from '#/lib/i18n'
 import type { AppContext } from './types'
 import { isIndexable } from './util'
@@ -78,50 +78,62 @@ seoRoutes.get('/robots.txt', (c) => {
   return c.text(`${body}\n`, 200, { 'Cache-Control': 'public, max-age=3600' })
 })
 
-// llms.txt（https://llmstxt.org/）：给 AI 搜索引用本站的摘要。内容全部由 site 配置和英文文案生成，
-// 事实句只写配置里确实有的字段，避免 AI 把时长、价格、方向说错；配置推不出来的由站点写在 site.seo.llmsFacts
+// llms.txt（https://llmstxt.org/）：给 AI 搜索引用本站的摘要。内容全部由 site.tool 配置和英文文案生成，
+// 事实句只写配置里确实有的字段，避免 AI 把格式、模式、价格说错；配置推不出来的由站点写在 site.seo.llmsFacts
 seoRoutes.get('/llms.txt', async (c) => {
   const en = await loadContent('en')
   const link = (title: string, path: string, note?: string) => `- [${title}](${absoluteUrl(path)})${note ? `: ${note}` : ''}`
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-  const { upload, retention } = site
+  const { tool, retention } = site
 
-  const styleName = (style: Style) => en.styles[style.id as keyof typeof en.styles].name
-  const styleNames = STYLES.map(styleName)
-  const durationText = (list: readonly StyleDuration[]) => list.map((d) => `${d.seconds}-second clip: ${plural(d.credits, 'credit')}`).join('; ')
-  // 风格自己配了 durations 的单独列价格，其余风格共用 site.durations；都没配时和以前一样只写一句
-  const ownDurationStyles = STYLES.filter((style) => style.durations)
-  const sharedDurationStyles = STYLES.filter((style) => !style.durations)
-  const lengths =
-    ownDurationStyles.length === 0
-      ? `available lengths and cost: ${durationText(site.durations)}`
-      : `lengths and cost: ${[
-          ...(sharedDurationStyles.length > 0 ? [`${sharedDurationStyles.map(styleName).join(', ')}: ${durationText(site.durations)}`] : []),
-          ...ownDurationStyles.map((style) => `${styleName(style)}: ${durationText(style.durations!)}`),
-        ].join('. ')}`
-  const duoNames = STYLES.filter((style) => stylePhotoCount(style) === 2).map(styleName)
+  const mimeShort = (mime: string) => {
+    const map: Record<string, string> = {
+      'image/jpeg': 'JPG',
+      'image/png': 'PNG',
+      'image/webp': 'WebP',
+      'audio/mpeg': 'MP3',
+      'audio/wav': 'WAV',
+      'audio/mp4': 'M4A',
+      'audio/flac': 'FLAC',
+      'audio/ogg': 'OGG',
+      'video/mp4': 'MP4',
+      'video/quicktime': 'MOV',
+      'video/webm': 'WebM',
+    }
+    return map[mime] ?? mime.split('/')[1]?.toUpperCase() ?? mime
+  }
+
+  const billingSummary = (rule: BillingRule) => {
+    if (rule.type === 'fixed') return `${plural(rule.credits, 'credit')} per run`
+    if (rule.type === 'per_minute') return `${plural(rule.creditsPerMinute, 'credit')} per minute`
+    return rule.tiers.map((t) => `${t.id}: ${plural(t.credits, 'credit')}`).join('; ')
+  }
+
+  const modeName = (mode: ToolMode) => en.tool.modes[mode.id as keyof typeof en.tool.modes]?.name ?? mode.id
+  const modeSummaries = TOOL_MODES.map((m) => `${modeName(m)} (${billingSummary(m.billing)})`)
+  const outputFormats = [...new Set(TOOL_MODES.flatMap((m) => m.outputs.map((o) => o.format)))]
+  const inputFormats = tool.input.contentTypes.map(mimeShort)
+  const maxMb = Math.round(tool.input.maxBytes / 1024 / 1024)
   const packs = site.packages.map((p) => `${plural(p.credits, 'credit')} for ${formatPrice(p.priceCents, p.currency)}`)
-  const formats = upload.contentTypes.map((type) => type.replace('image/', '').toUpperCase())
-  const musicStyles = STYLES.filter((style) => style.music).map((style) => en.styles[style.id as keyof typeof en.styles].name)
+
+  const inputFact =
+    tool.input.kind === 'none'
+      ? 'Input: text prompt in the browser (no file upload required).'
+      : `Input: ${tool.input.maxFiles === 1 ? `one ${tool.input.kind} file` : `up to ${tool.input.maxFiles} ${tool.input.kind} files`} (${inputFormats.join(', ')}, up to ${maxMb} MB${
+          tool.input.maxDurationSeconds ? `, up to ${Math.round(tool.input.maxDurationSeconds / 60)} minutes` : ''
+        }).`
+
   const facts = [
-    `Input: one photo (${formats.join(', ')}, up to ${Math.round(upload.maxBytes / 1024 / 1024)} MB)${
-      duoNames.length > 0 ? `; the ${duoNames.join(', ')} style${duoNames.length === 1 ? ' takes' : 's take'} two photos, one per person (the first is the dancer on the left)` : ''
-    }.`,
-    `Style${styleNames.length === 1 ? '' : 's'}: ${styleNames.join(', ')}.`,
-    `Output: a vertical ${site.template.aspectRatio} video; ${lengths}.`,
-    ...(musicStyles.length === 0
-      ? []
-      : musicStyles.length === STYLES.length
-        ? [STYLES.length === 1 ? 'Videos come with a background music track.' : 'Each style comes with its own background music track.']
-        : [`Videos in the ${musicStyles.join(', ')} style${musicStyles.length === 1 ? '' : 's'} come with a background music track.`]),
-    `Downloads are MP4 files without a visible watermark${site.aiMetadata.enabled ? '; each video carries a machine-readable AI label (XMP metadata)' : ''}.`,
+    inputFact,
+    `Modes & cost: ${modeSummaries.join('; ')}.`,
+    `Output: ${tool.outputKind} (${outputFormats.join(', ')}) without a visible watermark${site.aiMetadata.enabled ? '; carries a machine-readable AI label (XMP metadata)' : ''}.`,
     `Credit packs (one-time purchase, credits from packs never expire): ${packs.join('; ')}.`,
     ...(sellingPlans.length > 0
       ? [`Subscriptions: ${sellingPlans.map((p) => `${formatPrice(p.priceCents, p.currency)} per ${p.interval} for ${plural(p.credits, 'credit')} each month`).join('; ')}.`]
       : []),
-    'If a render fails, the credits are refunded automatically.',
-    retention.outputDays > 0 ? `Finished videos are kept for ${retention.outputDays} days.` : 'Finished videos are kept until the user deletes them.',
-    'An account is required; users sign in with Google.',
+    'If a job fails, the credits are refunded automatically.',
+    retention.outputDays > 0 ? `Processed outputs are kept for ${retention.outputDays} days.` : 'Processed outputs are kept until the user deletes them.',
+    'Sign-in: Google account or email verification code.',
     ...site.seo.llmsFacts,
   ]
 

@@ -1,5 +1,23 @@
+import type { MediaKind } from '#/config/site'
+
 export type UserRole = 'user' | 'admin'
 export type UserStatus = 'active' | 'banned' | 'deleted'
+
+export interface StoredOutput {
+  key: string
+  label?: string
+  kind: MediaKind
+  contentType: string
+  r2Key: string
+  bytes?: number
+}
+
+export interface StoredInputMeta {
+  modeId?: string
+  tierId?: string | null
+  inputDurationSeconds?: number | null
+  fileName?: string | null
+}
 
 export interface UserRow {
   id: string
@@ -110,6 +128,8 @@ export interface GenerationRow {
   shared_at: string | null
   consent_at: string | null // 生成时用户勾选同意的时间（旧数据为空）
   consent_text: string | null // 当时服务端取的同意文案原文
+  outputs_json?: string | null // 多模态单/多输出列表（StoredOutput[] JSON）
+  input_meta_json?: string | null // 输入元数据（StoredInputMeta JSON）
 }
 
 export interface UploadRow {

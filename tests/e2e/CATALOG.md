@@ -104,6 +104,8 @@ e2e 跑在本地 dev server 上，支付、视频、审核服务商都是 mock�
   - 只在 `site.styles` 多于一个时运行（模板默认一个，会跳过）：首页默认选中主推风格（`site.featuredStyleId`，没设就是默认风格）且它的标签排第一，hero 标签与生成器选中项同步，方向键切标签，“Made with”每个风格一行；所选风格写入 `templateId`；`?style=` 预选，无效 id 回到主推风格。
 - `generation.spec.ts` › `多人位置：可选位置一起生成；未知位置、重复照片返回 400 且不扣积分`
   - 只在有风格配了 `seats` 时运行（模板默认没有，会跳过）：把主角位置当作可选位置提交返回 `invalid_seat`，可选位置用主角同一张照片返回 `duplicate_photo`，两者都不扣积分；正常提交扣最长时长的积分并出片。
+- `generation.spec.ts` › `点击内置示例装入工作台并走真实上传与队列生成，首页渲染前后对比组件`
+  - 首页 `#examples` 渲染 `showcase-<id>` 与对应模态对比组件（默认图片 `image-compare`）；点击工作台里的 `try-sample-<id>` 拉取真实示例文件装入上传槽，走完整的 `/api/uploads` → `/api/generations` → 队列生成成功并扣对应积分。
 - `ai-label.spec.ts` › `成片输出审核不通过：不交付成片，任务失败并退回积分；开启 aiMetadata 时验证接口也查不到`
   - 生成请求带 `mockOutcome: 'output_reject'`（仅 mock 视频商、非生产）：视频出片成功但输出审核判拒，任务 `failed`、`error_code = output_moderation_rejected`、`refunded`，流水为 −short 档、+short 档，余额回到购买量；成片接口 404；不依赖 `aiMetadata` 开关，开启时 `/api/verify/:id` 返回 `found:false`，关闭时返回 404。
 - `alerts.spec.ts` › `死信：任务判失败并只退一次积分；健康检查告警，同一时间桶重复执行不重发`

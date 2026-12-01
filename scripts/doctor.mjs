@@ -10,7 +10,7 @@
 //
 // 规则与后台概览的“配置检查”卡片共用 src/server/config-health.ts。
 import { spawnSync } from 'node:child_process'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import ts from 'typescript'
 import { STYLES, seatStyleIds, sellingPlans, site } from '../src/config/site.ts'
@@ -65,7 +65,9 @@ export function parseSecretNames(output) {
 
 // 派生新站时没拿到的信息写成 `TODO(site): …`（见 .claude/skills/new-hot-site），上线前必须全部填完
 export function findSiteTodos(root = fileURLToPath(new URL('..', import.meta.url))) {
-  const files = ['src/config/site.ts', ...readdirSync(`${root}/src/content`).filter((f) => f.endsWith('.ts')).map((f) => `src/content/${f}`), 'wrangler.jsonc']
+  const toolDir = `${root}/src/tool`
+  const toolFiles = existsSync(toolDir) ? readdirSync(toolDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx')).map((f) => `src/tool/${f}`) : []
+  const files = ['src/config/site.ts', ...readdirSync(`${root}/src/content`).filter((f) => f.endsWith('.ts')).map((f) => `src/content/${f}`), ...toolFiles, 'wrangler.jsonc']
   return files.flatMap((file) =>
     readFileSync(`${root}/${file}`, 'utf8')
       .split('\n')

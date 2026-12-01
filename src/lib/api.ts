@@ -67,9 +67,20 @@ export type ClientConfig = {
   notice: { maintenance: boolean; checkoutPaused: boolean; announcement: Partial<Record<string, string>> }
 }
 
+export type GenerationOutput = {
+  key: string
+  label: string
+  kind: 'audio' | 'image' | 'video'
+  contentType: string
+  url: string
+  bytes?: number
+}
+
 export type Generation = {
   id: string
   templateId: string
+  modeId?: string | null
+  fileName?: string | null
   durationId: string
   durationSeconds: number
   creditsCost: number
@@ -79,6 +90,7 @@ export type Generation = {
   createdAt: string
   completedAt: string | null
   videoUrl: string | null
+  outputs?: GenerationOutput[]
   expired: boolean
   removed: boolean
   expiresAt: string | null

@@ -1,7 +1,22 @@
 import { Hono, type Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import { defaultStyle, findPackage, findPlan, findStyle, findStyleDuration, isLocale, localePath, sellingPlans, site, stylePhotoCount, type Style } from '#/config/site'
+import {
+  calculateModeCredits,
+  defaultStyle,
+  extensionForContentType,
+  findPackage,
+  findPlan,
+  findStyle,
+  findStyleDuration,
+  findToolMode,
+  isLocale,
+  localePath,
+  sellingPlans,
+  site,
+  stylePhotoCount,
+  type Style,
+} from '#/config/site'
 import { safeRedirectPath } from '#/lib/redirect'
 import { GENERATION_ID_PATTERN } from '#/lib/xmp'
 import { exportFileName, exportUserData } from './account-export'
@@ -27,10 +42,10 @@ import { clawbackStatements, expireStatements, ledgerStatements } from './credit
 import { consentText } from './consent'
 import { CSP_REPORT_PATH, summarizeCspReports } from './csp'
 import { exchangeGoogleCode, googleAuthRedirect, googleClientId, googleOAuthConfig, verifyGoogleIdToken } from './google'
-import { publicGeneration, publicOrder, rateLimit, readJson, requireUser, pageParams } from './http'
+import { parseStoredOutputs, publicGeneration, publicOrder, rateLimit, readJson, requireUser, pageParams } from './http'
 import { enqueueJob, failGeneration, handleDeadLetter, handleVideoJob } from './jobs'
 import { handoffRoutes } from './handoff'
-import { jobToken, readImageFile, readUploadForm, serveR2Object, verifyUploadSignature } from './media'
+import { jobToken, readToolFile, readUploadForm, serveR2Object, verifyUploadSignature } from './media'
 import { landingKey } from './seo'
 import { getModerationProvider } from './moderation'
 import { processPaymentEvent } from './orders'
@@ -357,19 +372,21 @@ app.post('/api/uploads', async (c) => {
   const user = requireUser(c)
   await rateLimit(c.env.UPLOAD_LIMITER, user.id)
   const form = await readUploadForm(c)
-  const { bytes, contentType } = await readImageFile(form)
-  // 已下架内容的原图不允许再次上传；审核不通过的不落盘、不扣积分
+  const { bytes, contentType, fileName } = await readToolFile(form)
+  // 已下架内容的原文件不允许再次上传；图片审核仅针对图片输入，审核不通过不落盘、不扣积分
   const hash = await sha256Hex(bytes)
   if (await isBlockedMedia(c.env, hash)) throw new ApiError(422, 'content_rejected')
-  const mockOutcome = form?.get('mockOutcome')
-  const verdict = await getModerationProvider(c.env).checkImage({
-    bytes,
-    contentType,
-    mockOutcome: typeof mockOutcome === 'string' ? mockOutcome : null,
-  })
-  if (!verdict.allowed) {
-    console.warn('upload rejected by moderation', user.id, verdict.reason)
-    throw new ApiError(422, 'content_rejected')
+  if (contentType.startsWith('image/')) {
+    const mockOutcome = form?.get('mockOutcome')
+    const verdict = await getModerationProvider(c.env).checkImage({
+      bytes,
+      contentType,
+      mockOutcome: typeof mockOutcome === 'string' ? mockOutcome : null,
+    })
+    if (!verdict.allowed) {
+      console.warn('upload rejected by moderation', user.id, verdict.reason)
+      throw new ApiError(422, 'content_rejected')
+    }
   }
   const id = createId('upl')
   const key = `uploads/${user.id}/${id}`
@@ -379,7 +396,7 @@ app.post('/api/uploads', async (c) => {
   )
     .bind(id, user.id, key, contentType, bytes.length, hash, nowIso())
     .run()
-  return c.json({ upload: { id, contentType, size: bytes.length } }, 201)
+  return c.json({ upload: { id, contentType, size: bytes.length, fileName } }, 201)
 })
 
 // ---------- Generations ----------
@@ -389,19 +406,73 @@ app.post('/api/generations', async (c) => {
   const settings = await getSettings(c.env)
   assertOpen(settings, user)
   await rateLimit(c.env.GENERATE_LIMITER, user.id)
-  const body = await readJson<{ uploadId: string; uploadIds: unknown; seats?: Record<string, unknown>; durationId: string; styleId?: string; mockOutcome: string; locale: string; consent: unknown }>(c)
-  // 生成前必须同意（照片是本人或已获许可、对方成年）：服务端留存同意时间和当时的文案原文
-  if (body.consent !== true) throw new ApiError(400, 'consent_required')
-  // 不带 styleId 用默认风格；带了但不存在报错，不悄悄换风格
-  const style = body.styleId === undefined || body.styleId === null ? defaultStyle : findStyle(String(body.styleId))
-  if (!style) throw new ApiError(400, 'invalid_style')
-  // 时长档位跟着风格走（风格没配自己的就是全站的）
-  const duration = findStyleDuration(style, body.durationId ?? '')
-  if (!duration) throw new ApiError(400, 'invalid_duration')
+  const body = await readJson<{
+    uploadId?: string
+    uploadIds?: unknown
+    seats?: Record<string, unknown>
+    durationId?: string
+    styleId?: string
+    modeId?: string
+    tierId?: string
+    inputDurationSeconds?: number
+    fileName?: string
+    mockOutcome?: string
+    locale?: string
+    consent?: unknown
+  }>(c)
+  // 按站点开关校验授权同意：真人换脸/视频站必填，音频降噪等工具站可关闭
+  if (site.features.consentCheckbox && body.consent !== true) throw new ApiError(400, 'consent_required')
+
   const db = c.env.DB
-  // uploadIds 优先，兼容旧的单张 uploadId；张数必须等于风格要求（第 1 张 = 左边的人，第 2 张 = 右边的人）
+  const useToolMode = body.modeId !== undefined && body.modeId !== null && body.modeId !== ''
+
+  let templateId: string
+  let durationId: string
+  let durationSeconds: number
+  let creditsCost: number
+  let style: Style = defaultStyle
+  let requiredUploads: number
+  let inputMetaJson: string | null = null
+
+  if (useToolMode) {
+    const mode = findToolMode(String(body.modeId))
+    if (!mode) throw new ApiError(400, 'invalid_mode')
+    const rawDuration =
+      typeof body.inputDurationSeconds === 'number' && Number.isFinite(body.inputDurationSeconds) && body.inputDurationSeconds > 0
+        ? Math.round(body.inputDurationSeconds)
+        : null
+    if (site.tool.input.maxDurationSeconds && rawDuration && rawDuration > site.tool.input.maxDurationSeconds) {
+      throw new ApiError(422, 'media_too_long')
+    }
+    const calc = calculateModeCredits(mode, { durationSeconds: rawDuration, tierId: body.tierId ?? null })
+    if (!calc) throw new ApiError(400, 'invalid_duration')
+    templateId = mode.id
+    durationId = calc.tierId ?? mode.id
+    durationSeconds = rawDuration ?? 0
+    creditsCost = calc.credits
+    requiredUploads = site.tool.input.kind === 'none' ? 0 : site.tool.input.maxFiles
+    inputMetaJson = JSON.stringify({
+      modeId: mode.id,
+      tierId: calc.tierId,
+      inputDurationSeconds: rawDuration,
+      fileName: typeof body.fileName === 'string' ? body.fileName.slice(0, 200) : null,
+    })
+  } else {
+    // 兼容视频模板的 styleId + durationId 路径
+    const resolvedStyle = body.styleId === undefined || body.styleId === null ? defaultStyle : findStyle(String(body.styleId))
+    if (!resolvedStyle) throw new ApiError(400, 'invalid_style')
+    const duration = findStyleDuration(resolvedStyle, body.durationId ?? '')
+    if (!duration) throw new ApiError(400, 'invalid_duration')
+    style = resolvedStyle
+    templateId = resolvedStyle.id
+    durationId = duration.id
+    durationSeconds = duration.seconds
+    creditsCost = duration.credits
+    requiredUploads = stylePhotoCount(resolvedStyle)
+  }
+
   const uploadIds: unknown = body.uploadIds ?? (body.uploadId === undefined ? [] : [body.uploadId])
-  if (!Array.isArray(uploadIds) || uploadIds.length !== stylePhotoCount(style) || uploadIds.some((id) => typeof id !== 'string')) {
+  if (!Array.isArray(uploadIds) || uploadIds.length !== requiredUploads || uploadIds.some((id) => typeof id !== 'string')) {
     throw new ApiError(400, 'invalid_upload')
   }
   const uploads: UploadRow[] = []
@@ -415,8 +486,7 @@ app.post('/api/generations', async (c) => {
   }
   const upload = uploads[0]!
   const secondUpload = uploads[1] ?? null
-  // 多人风格的可选位置照片（generation_seats），主角照片在 uploadIds 里
-  const seatUploads = await resolveSeatUploads(db, c.env, user.id, style, upload, body.seats)
+  const seatUploads = useToolMode ? [] : await resolveSeatUploads(db, c.env, user.id, style, upload, body.seats)
   const active = await db
     .prepare(`SELECT COUNT(*) AS n FROM generations WHERE user_id = ? AND status IN ('queued', 'processing')`)
     .bind(user.id)
@@ -437,16 +507,16 @@ app.post('/api/generations', async (c) => {
       db
         .prepare(
           `INSERT INTO generations (id, user_id, template_id, duration_id, duration_seconds, credits_cost, upload_id,
-           second_upload_id, status, provider, provider_meta, created_at, updated_at, consent_at, consent_text)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?)`,
+           second_upload_id, status, provider, provider_meta, input_meta_json, created_at, updated_at, consent_at, consent_text)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .bind(id, user.id, style.id, duration.id, duration.seconds, duration.credits, upload.id, secondUpload?.id ?? null, providerId, meta, now, now, now, consent),
+        .bind(id, user.id, templateId, durationId, durationSeconds, creditsCost, upload.id, secondUpload?.id ?? null, providerId, meta, inputMetaJson, now, now, now, consent),
       ...seatUploads.map((seat) =>
         db.prepare('INSERT INTO generation_seats (generation_id, seat_id, upload_id) VALUES (?, ?, ?)').bind(id, seat.seatId, seat.uploadId),
       ),
       ...ledgerStatements(db, {
         userId: user.id,
-        delta: -duration.credits,
+        delta: -creditsCost,
         reason: 'generation',
         refId: id,
         idempotencyKey: `generation:${id}`,
@@ -495,16 +565,37 @@ app.get('/api/generations/:id', async (c) => {
   return c.json({ generation: publicGeneration(await ownGeneration(c, c.req.param('id'))) })
 })
 
+app.get('/api/generations/:id/outputs/:key', async (c) => {
+  const row = await ownGeneration(c, c.req.param('id'))
+  if (row.removed_at) throw new ApiError(410, 'media_removed')
+  if (row.expired_at) throw new ApiError(410, 'media_expired')
+  if (row.status !== 'succeeded') throw new ApiError(404, 'not_ready')
+  const key = c.req.param('key')
+  const stored = parseStoredOutputs(row.outputs_json)
+  const hit = stored.find((o) => o.key === key)
+  const r2Key = hit?.r2Key ?? (key === 'result' ? row.output_r2_key : null)
+  if (!r2Key) throw new ApiError(404, 'not_found')
+  const download = c.req.query('download') === '1'
+  const ext = extensionForContentType(hit?.contentType ?? 'video/mp4')
+  const slug = site.brandName.replace(/\s+/g, '-').toLowerCase()
+  return serveR2Object(c.env.MEDIA, r2Key, c.req.raw, {
+    cacheControl: 'private, max-age=3600',
+    downloadName: download ? `${slug}-${key}-${row.id}.${ext}` : undefined,
+  })
+})
+
 app.get('/api/generations/:id/video', async (c) => {
   const row = await ownGeneration(c, c.req.param('id'))
   if (row.removed_at) throw new ApiError(410, 'media_removed')
   if (row.expired_at) throw new ApiError(410, 'media_expired')
-  if (row.status !== 'succeeded' || !row.output_r2_key) throw new ApiError(404, 'not_ready')
+  const primary = parseStoredOutputs(row.outputs_json)[0]
+  const r2Key = primary?.r2Key ?? row.output_r2_key
+  if (row.status !== 'succeeded' || !r2Key) throw new ApiError(404, 'not_ready')
   const download = c.req.query('download') === '1'
-  // 文件名标明 AI 生成，并带上 id：二次传播后被举报时可直接定位
-  return serveR2Object(c.env.MEDIA, row.output_r2_key, c.req.raw, {
+  const ext = extensionForContentType(primary?.contentType ?? 'video/mp4')
+  return serveR2Object(c.env.MEDIA, r2Key, c.req.raw, {
     cacheControl: 'private, max-age=3600',
-    downloadName: download ? `${site.brandName.replace(/\s+/g, '-').toLowerCase()}-ai-video-${row.id}.mp4` : undefined,
+    downloadName: download ? `${site.brandName.replace(/\s+/g, '-').toLowerCase()}-${row.id}.${ext}` : undefined,
   })
 })
 
@@ -533,8 +624,11 @@ app.get('/api/verify/:generationId', async (c) => {
 app.delete('/api/generations/:id', async (c) => {
   const row = await ownGeneration(c, c.req.param('id'))
   if (row.status === 'queued' || row.status === 'processing') throw new ApiError(409, 'generation_in_progress')
-  const keys = [row.output_r2_key, row.share_poster_key].filter((key): key is string => Boolean(key))
-  if (keys.length) await c.env.MEDIA.delete(keys)
+  const keys = new Set<string>()
+  if (row.output_r2_key) keys.add(row.output_r2_key)
+  if (row.share_poster_key) keys.add(row.share_poster_key)
+  for (const out of parseStoredOutputs(row.outputs_json)) keys.add(out.r2Key)
+  if (keys.size) await c.env.MEDIA.delete([...keys])
   await c.env.DB.prepare('DELETE FROM generations WHERE id = ?').bind(row.id).run()
   return c.json({ ok: true })
 })

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// 上新词脚手架：在复制出来的新项目里运行，一次改好 site.ts / wrangler.jsonc / package.json 里与词相关的字段，
-// 再列出必须人工完成的文案、素材、Cloudflare 资源和支付商品清单。默认只打印计划，加 --write 才写文件。
+// 新工具站脚手架：在复制出来的新项目里运行，一次改好 site.ts / wrangler.jsonc / package.json 里与站点相关的字段，
+// 支持按 --modality image|audio|video 初始化多模态配置，再列出必须人工完成的清单。默认只打印计划，加 --write 才写文件。
 //
-//   node scripts/new-site.mjs --keyword "Moon Hop" --domain moonhop.ai
-//   node scripts/new-site.mjs --keyword "Moon Hop" --domain moonhop.ai --keywords "AI dance video,Moon Hop filter" --write
+//   node scripts/new-site.mjs --keyword "Denoisa" --domain denoisa.com --modality audio
+//   node scripts/new-site.mjs --keyword "Separate Vocals" --domain separate-vocals.com --modality audio --write
+//   node scripts/new-site.mjs --keyword "ClearFrame" --domain clearframe.ai --modality image --write
 //
-// 可选：--brand（默认 "<keyword> AI"）--logo（默认首字母）--slug（默认 keyword 的 kebab-case）
-//       --name（Worker 与 D1/R2/Queue 前缀，默认 slug）--email（默认 support@<domain>）
-//       --platform（默认不变）--date（站点与文章的 publishedAt/updatedAt，默认今天）
+// 可选：--modality（image | audio | video，默认 image）--brand（默认 "<keyword> AI"）--logo（默认首字母）
+//       --slug（默认 keyword 的 kebab-case）--name（Worker 与 D1/R2/Queue 前缀，默认 slug）
+//       --email（默认 support@<domain>）--platform（默认不变）--date（默认今天）
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { site } from '../src/config/site.ts'
@@ -25,9 +26,14 @@ const domain = arg('domain')
   .replace(/^https?:\/\//, '')
   .replace(/\/.*$/, '')
   .toLowerCase()
+const modality = (arg('modality', 'image') ?? 'image').trim().toLowerCase()
+
 if (!keyword || !domain) {
-  console.error('用法：node scripts/new-site.mjs --keyword "Moon Hop" --domain moonhop.ai [--write]')
+  console.error('用法：node scripts/new-site.mjs --keyword "Denoisa" --domain denoisa.com [--modality image|audio|video] [--write]')
   process.exit(1)
+}
+if (!['image', 'audio', 'video'].includes(modality)) {
+  throw new Error(`--modality 仅支持 image、audio、video，收到：${modality}`)
 }
 if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) throw new Error(`--domain 不像正式域名：${domain}`)
 
@@ -60,9 +66,43 @@ const extraKeywords = (arg('keywords', '') ?? '')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean)
-const secondaryKeywords = [...new Set([`${keyword} AI`, `${keyword} video`, `${keyword} trend`, ...extraKeywords])]
+
+const modalityDefaults = {
+  image: {
+    keywords: [`${keyword} AI`, `AI image tool`, `${keyword} online`],
+    articles: { trend: `${slug}-guide`, howTo: `how-to-use-${slug}` },
+    heroLayout: 'centered',
+    outputKind: 'image',
+    inputKind: 'image',
+    estimateUnit: 'image',
+    consentCheckbox: false,
+    phoneUpload: true,
+  },
+  audio: {
+    keywords: [`${keyword} AI`, `AI audio tool`, `${keyword} online`],
+    articles: { trend: `${slug}-audio-guide`, howTo: `how-to-use-${slug}` },
+    heroLayout: 'centered',
+    outputKind: 'audio',
+    inputKind: 'audio',
+    estimateUnit: 'minute',
+    consentCheckbox: false,
+    phoneUpload: false,
+  },
+  video: {
+    keywords: [`${keyword} AI`, `${keyword} video`, `${keyword} trend`],
+    articles: { trend: `${slug}-ai-trend`, howTo: `how-to-make-${slug}-ai-video` },
+    heroLayout: 'split',
+    outputKind: 'video',
+    inputKind: 'image',
+    estimateUnit: 'video',
+    consentCheckbox: true,
+    phoneUpload: true,
+  },
+}[modality]
+
+const secondaryKeywords = [...new Set([...modalityDefaults.keywords, ...extraKeywords])]
 const templateId = `${slug}-v1`
-const articles = { trend: `${slug}-ai-trend`, howTo: `how-to-make-${slug}-ai-video` }
+const articles = modalityDefaults.articles
 
 const q = (value) => `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
 const changes = []
@@ -83,13 +123,34 @@ const topLevel = { keyword, brandName: brand, logoMark: logo, domain, supportEma
 for (const [key, value] of Object.entries(topLevel)) {
   siteSrc = replaceOnce(siteSrc, siteFile, `${key} = ${value}`, new RegExp(`(\\n  ${key}: )'(?:[^'\\\\]|\\\\.)*'`), `$1${q(value)}`)
 }
-// 默认风格 id 同时出现在 styles[0].id 和 styles[0].sources 里（多风格站点只换第一个，其余风格按需手改）
+// 按模态更新 site.tool 与 site.features 关键字段
+siteSrc = replaceOnce(siteSrc, siteFile, `tool.heroLayout = ${modalityDefaults.heroLayout}`, /(\n    heroLayout: )'[^']*'/, `$1${q(modalityDefaults.heroLayout)}`)
+siteSrc = replaceOnce(siteSrc, siteFile, `tool.outputKind = ${modalityDefaults.outputKind}`, /(\n    outputKind: )'[^']*'/, `$1${q(modalityDefaults.outputKind)}`)
+siteSrc = replaceOnce(siteSrc, siteFile, `tool.input.kind = ${modalityDefaults.inputKind}`, /(\n      kind: )'[^']*'( as MediaKind \| 'none')/, `$1${q(modalityDefaults.inputKind)}$2`)
+siteSrc = replaceOnce(siteSrc, siteFile, `tool.pricingEstimate.unit = ${modalityDefaults.estimateUnit}`, /(\n      unit: )'[^']*'/, `$1${q(modalityDefaults.estimateUnit)}`)
+siteSrc = replaceOnce(
+  siteSrc,
+  siteFile,
+  `features.consentCheckbox = ${modalityDefaults.consentCheckbox}`,
+  /(\n    consentCheckbox: )(true|false)/,
+  `$1${modalityDefaults.consentCheckbox}`,
+)
+siteSrc = replaceOnce(
+  siteSrc,
+  siteFile,
+  `features.phoneUpload = ${modalityDefaults.phoneUpload}`,
+  /(\n    phoneUpload: )(true|false)/,
+  `$1${modalityDefaults.phoneUpload}`,
+)
+
+// 视频风格 id 同步更新（仅视频站强依赖，但保持站点内 id 干净一致）
 const oldTemplateId = site.styles[0].id
 if (oldTemplateId !== templateId) {
   const count = siteSrc.split(oldTemplateId).length - 1
-  if (count < 2) throw new Error(`${siteFile}: 没找到 styles[0].id "${oldTemplateId}" 及其 sources 源视频`)
-  siteSrc = siteSrc.split(oldTemplateId).join(templateId)
-  changes.push(`${siteFile}  styles[0].id 与 ${count - 1} 个时长源视频 → ${templateId}`)
+  if (count >= 2) {
+    siteSrc = siteSrc.split(oldTemplateId).join(templateId)
+    changes.push(`${siteFile}  styles[0].id 与 ${count - 1} 处关联引用 → ${templateId}`)
+  }
 }
 for (const [key, articleSlug] of Object.entries(articles)) {
   siteSrc = replaceOnce(siteSrc, siteFile, `articles[${key}].slug = ${articleSlug}`, new RegExp(`(\\{ key: '${key}', slug: )'[^']*'`), `$1${q(articleSlug)}`)
@@ -102,7 +163,6 @@ siteSrc = siteSrc.replace(/(\{ key: '\w+', slug: '[^']*', publishedAt: )'[^']*'(
 })
 if (articleDates !== site.articles.length) throw new Error(`${siteFile}: 文章日期应命中 ${site.articles.length} 处，实际 ${articleDates} 处`)
 changes.push(`${siteFile}  ${articleDates} 篇文章的 publishedAt/updatedAt = ${date}`)
-// 模板自带 trend/howTo 两篇；之后为旧词加的文章不能直接带到新站
 const extraArticles = site.articles.filter((a) => !(a.key in articles)).map((a) => a.key)
 siteSrc = replaceOnce(
   siteSrc,
@@ -114,7 +174,6 @@ siteSrc = replaceOnce(
 for (const key of ['publishedAt', 'updatedAt']) {
   siteSrc = replaceOnce(siteSrc, siteFile, `seo.${key} = ${date}`, new RegExp(`(\\n    ${key}: )'[^']*'`), `$1${q(date)}`)
 }
-// 以下属于旧站的身份信息，新站必须重新申请
 for (const key of ['googleVerification', 'bingVerification', 'indexNowKey', 'ga4Id', 'cfBeaconToken', 'umamiWebsiteId', 'clarityId']) {
   siteSrc = replaceOnce(siteSrc, siteFile, `${key} 清空`, new RegExp(`(\\n    ${key}: )'[^']*'`), `$1''`)
 }
@@ -126,12 +185,10 @@ let wrangler = readFileSync(wranglerFile, 'utf8')
 const oldName = wrangler.match(/\n  "name": "([^"]+)"/)?.[1]
 if (!oldName) throw new Error(`${wranglerFile}: 找不到顶层 name`)
 if (oldName !== name) {
-  // Worker 名、D1 database_name、R2 bucket、Queue（含 DLQ）都以项目名为前缀
   const count = wrangler.split(`"${oldName}`).length - 1
   wrangler = wrangler.split(`"${oldName}"`).join(`"${name}"`).split(`"${oldName}-`).join(`"${name}-`)
   changes.push(`${wranglerFile}  ${count} 处资源名 ${oldName} → ${name}`)
 }
-// 资源 id 属于旧站，新站要重新创建
 wrangler = wrangler.replace(/("database_id": )"(?!0{8}-)[^"]+"/, (_, p) => {
   changes.push(`${wranglerFile}  database_id 重置为占位值`)
   return `${p}"00000000-0000-0000-0000-000000000000"`
@@ -140,15 +197,12 @@ wrangler = wrangler.replace(/("binding": "KV", "id": )"(?!0{32})[^"]+"/, (_, p) 
   changes.push(`${wranglerFile}  KV id 重置为占位值`)
   return `${p}"00000000000000000000000000000000"`
 })
-// Rate Limiting 的 namespace_id 在同一账号内要唯一：按项目名派生一段，避免多个站点共用计数
 const base = 1000 + (parseInt(createHash('sha256').update(name).digest('hex').slice(0, 8), 16) % 8000) * 10
 let limiter = 0
 const beforeLimiters = wrangler
 wrangler = wrangler.replace(/"namespace_id": "\d+"/g, () => `"namespace_id": "${base + ++limiter}"`)
 if (wrangler !== beforeLimiters) changes.push(`${wranglerFile}  ${limiter} 个 ratelimit namespace_id → ${base + 1}–${base + limiter}`)
-// 交易邮件发件地址用新站域名（域名还要在 Email Service 完成 Onboard，见清单）
 wrangler = replaceOnce(wrangler, wranglerFile, `EMAIL_FROM = noreply@${domain}`, /("EMAIL_FROM": )"[^"]*"/, `$1"noreply@${domain}"`)
-// 模板自身的 workers.dev 预发配置，资源名属于模板，新站点不能沿用
 const stagingFile = 'wrangler.staging.jsonc'
 const removeStaging = existsSync(stagingFile)
 if (removeStaging) changes.push(`${stagingFile}  删除（模板自身的预发配置）`)
@@ -159,7 +213,7 @@ let pkg = readFileSync(pkgFile, 'utf8')
 pkg = replaceOnce(pkg, pkgFile, `name = ${name}`, /(\n  "name": )"[^"]*"/, `$1"${name}"`)
 
 // ---------- 输出 ----------
-console.log(`新站：${brand}（关键词 "${keyword}"）→ https://${domain}\n`)
+console.log(`新站：${brand}（模态 ${modality}，关键词 "${keyword}"）→ https://${domain}\n`)
 console.log(changes.length ? changes.map((c) => `  · ${c}`).join('\n') : '  （没有需要修改的字段）')
 if (write) {
   writeFileSync(siteFile, siteSrc)
@@ -171,7 +225,6 @@ if (write) {
   console.log('\n仅预览，加 --write 写入。')
 }
 
-// 文案里写死的旧关键词（应改成 ${k} 变量或重写）
 const oldKeyword = site.keyword
 const hardcoded = []
 if (oldKeyword !== keyword) {
@@ -183,31 +236,41 @@ if (oldKeyword !== keyword) {
       })
   }
 }
-const sourceFiles = Object.values(site.styles[0].sources).map((file) => `seed/templates/${file.split(oldTemplateId).join(templateId)}`)
-const missingSources = sourceFiles
-  .filter((file) => !existsSync(file))
+
+const modalityNotes =
+  modality === 'audio'
+    ? `2. 配置音频输入与对比样例（src/config/site.ts）：
+   - 把 site.tool.input.contentTypes 改为 ['audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/flac', 'audio/ogg']，maxBytes 调至 50MB，配 maxDurationSeconds，imageConstraints 设为 null。
+   - 把 site.tool.modes 的 billing 设为 per_minute 或 fixed；分轨类站点（如 separate-vocals）在 outputs 里列多轨（vocals / instrumental）。
+   - 把 site.tool.samples 改为 kind: 'audio'，替换 public/demo/* 为自有音频前后对比文件，同时替换 public/og.png 与 public/favicon.svg。
+3. 接入真实推理接口（src/tool/provider.ts）：
+   - 在 src/tool/provider.ts 实现 createToolProvider（对接 Replicate / fal / 自建 GPU 服务，完成后返回 outputs 数组），wrangler.jsonc 设 "VIDEO_PROVIDER": "tool" 与 "MODERATION_PROVIDER": "none"。`
+    : modality === 'image'
+      ? `2. 配置图片模式与对比样例（src/config/site.ts）：
+   - 按产品调整 site.tool.modes（如去背景 / 2x / 4x 放大）与计费积分；去背景站点在 sample 里加 checkerboard: true。
+   - 替换 public/demo/* 为自有前后对比图，同时替换 public/og.png 与 public/favicon.svg。
+3. 接入真实推理接口（src/tool/provider.ts）：
+   - 在 src/tool/provider.ts 实现 createToolProvider（对接 Replicate / fal 等图片模型），wrangler.jsonc 设 "VIDEO_PROVIDER": "tool"。`
+      : `2. 换素材与视频源（src/config/site.ts）：
+   - 替换 public/demo/*、public/og.png、public/favicon.svg，并把各时长源视频放入 seed/templates/ 上传至 R2 templates/。
+3. 配置视频服务商：
+   - wrangler.jsonc 选择 VIDEO_PROVIDER（fal / yir / nanoapi / haomao / tool）并配置对应密钥与 MODERATION_PROVIDER=openai。`
 
 console.log(`
 接下来必须人工完成：
-1. 重写趋势专属文案（只换关键词会被判定为模板站）：src/content/en.ts 与 zh.ts 的 hero、whatIs、ideas、faq、guides、articles.trend、articles.howTo。
+1. 重写专属文案（避免模板站同质化）：src/content/en.ts 与 zh.ts 的 hero、tool.modes、tool.samples、whatIs、ideas、faq、articles.trend、articles.howTo。
    首页正文要自然覆盖长尾词：${secondaryKeywords.join('、')}${hardcoded.length ? `\n   写死旧关键词 "${oldKeyword}" 的行：${hardcoded.join(', ')}` : ''}${extraArticles.length ? `\n   旧站的其他文章（${extraArticles.join('、')}）：重写，或从 site.articles 和两份文案里删掉` : ''}
-2. 换素材：public/demo/*（自有或已授权，并在 site.styles[].examples.*.credit 写来源）、public/og.png（1200×630）、public/favicon.svg。
-   文章封面（site.articles[].cover）换完 demo 后重新截帧：node scripts/article-cover.mjs public/guides/<slug>.jpg --tag Guide --title "…" public/demo/original.mp4@1 public/demo/ai1.mp4@2（版式等选项见脚本开头）
-   生成用源视频${missingSources.length ? `（缺 ${missingSources.length} 个）` : ''}：${sourceFiles.join('、')}
-3. Cloudflare 资源（把 database_id、KV id 写回 wrangler.jsonc）：
+${modalityNotes}
+4. Cloudflare 资源（把 database_id、KV id 写回 wrangler.jsonc）：
    npx wrangler d1 create ${name}
    npx wrangler r2 bucket create ${name}-media
    npx wrangler kv namespace create ${name}-kv
    npx wrangler queues create ${name}-jobs && npx wrangler queues create ${name}-jobs-dlq
    npx wrangler r2 bucket lifecycle add ${name}-media expire-uploads uploads/ --expire-days 8
    npx wrangler r2 bucket lifecycle add ${name}-media expire-outputs outputs/ --expire-days 31
-4. wrangler.jsonc vars：APP_ENV=production、SITE_URL=https://${domain}、PAYMENT_PROVIDER、VIDEO_PROVIDER、
-   MODERATION_PROVIDER=openai（生产禁止 mock，否则上传一律 503）、
-   OUTPUT_MODERATION=frames（成片抽帧审核，需先加 media 绑定 MEDIA_TRANSFORM，见 docs/env.md）、TURNSTILE_SITE_KEY、ADMIN_EMAILS、GOOGLE_CLIENT_ID。
-   密钥：除支付与视频密钥外，再 secret put OPENAI_API_KEY、TURNSTILE_SECRET_KEY。
-   交易邮件：Dashboard → Compute > Email Service → Onboard Domain 添加 ${domain}（DNS 须托管在 Cloudflare）；
-   发给任意收件人需 Workers Paid。EMAIL_FROM 已改为 noreply@${domain}；ADMIN_EMAILS 同时接收举报、留言提醒和系统告警。
-5. 支付商品：node scripts/waffo-setup.mjs --store STO_xxx --apply（先 test 店铺跑通再建 prod），把输出写进 WAFFO_PRODUCTS；webhook 指向 https://${domain}/api/webhooks/waffo。
-6. 本地验证：npm run typecheck && npm test && npm run test:e2e && npm run seo:check；部署前 npm run doctor（npm run deploy 会先跑）
-7. 上线后：npm run seo:check -- --base https://${domain} --production；Search Console 与 Bing Webmaster 验证并提交 https://${domain}/sitemap.xml；
-   如配置了 site.seo.indexNowKey：npm run seo:indexnow -- --submit`)
+5. 支付商品与回调：
+   - Waffo：node scripts/waffo-setup.mjs --store STO_xxx --apply，webhook 指向 https://${domain}/api/webhooks/waffo
+   - Dodo：node scripts/dodo-setup.mjs --apply --write-dev-vars --webhook https://${domain}/api/webhooks/dodo
+   - Stripe：node scripts/stripe-setup.mjs --apply --write-dev-vars --webhook https://${domain}/api/webhooks/stripe
+6. 本地验证：npm run typecheck && npm test && npm run seo:check；部署前 npm run doctor（npm run deploy 会先跑）
+7. 上线后：npm run seo:check -- --base https://${domain} --production；在 Search Console 与 Bing Webmaster 提交 https://${domain}/sitemap.xml`)

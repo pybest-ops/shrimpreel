@@ -1,9 +1,23 @@
-import type { Style } from '#/config/site'
+import type { MediaKind, Style, ToolMode } from '#/config/site'
+import type { StoredInputMeta } from '../types'
+
+export interface ProviderOutputSource {
+  key: string
+  label?: string
+  kind: MediaKind
+  contentType: string
+  url?: string
+  r2Key?: string
+}
 
 export interface VideoSubmitInput {
   generationId: string
   // 任务所属风格：prompt、两步走的首帧都跟着风格走
   style: Style
+  // 多模态工具模式（传入 modeId 时存在；用于音频/图片/通用工具 provider）
+  toolMode?: ToolMode
+  inputMeta?: StoredInputMeta | null
+  uploadContentType?: string
   durationSeconds: number
   // 兼容字段：单人签名地址（= imageUrls[0]），只有旧调用方使用
   imageUrl?: string
@@ -32,11 +46,17 @@ export type VideoStatus =
   // next：多步任务进入下一步，jobs.ts 把它写回 provider_request_id / provider_meta，之后轮询新的服务商任务
   | { state: 'pending'; next?: VideoSubmitResult }
   // costCents：服务商返回了已结算的实际费用时带上，否则用 costCents() 估算
-  | { state: 'completed'; output: { url: string } | { r2Key: string }; costCents?: number }
+  // outputs：多模态工具站的单/多文件输出；旧视频服务商只返回 output（单 MP4）
+  | {
+      state: 'completed'
+      output?: { url: string } | { r2Key: string }
+      outputs?: readonly ProviderOutputSource[]
+      costCents?: number
+    }
   | { state: 'failed'; code: string; message: string; retryable?: boolean }
 
 export interface VideoProvider {
-  id: 'fal' | 'yir' | 'nanoapi' | 'haomao' | 'mock'
+  id: 'fal' | 'yir' | 'nanoapi' | 'haomao' | 'tool' | 'mock'
   submit(input: VideoSubmitInput): Promise<VideoSubmitResult>
   status(requestId: string, meta: Record<string, unknown>): Promise<VideoStatus>
   // 出一条成片的估算成本（美分），出片后写入 generations.provider_cost_cents

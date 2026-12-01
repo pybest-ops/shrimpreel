@@ -338,17 +338,19 @@ test('风格落地页：顶部嵌入预选该风格的生成器和样片，CTA �
   await page.goto('/')
   await expect(page.getByTestId(`made-with-link-${style.id}`)).toHaveAttribute('href', `/${styleLandingArticle(style.id)!.slug}`)
 
-  // 登录买积分后在落地页直接生成，记录里是本页风格
+  // 登录买积分后在落地页直接生成，记录里是本页风格（或工具模式）
   if (!solo(article!)) return
   await devLogin(page.request, uniqueEmail('landing'))
   await buyPackage(page.request, 'starter')
   await page.goto(path)
   await page.waitForLoadState('networkidle')
   await page.getByTestId('photo-input').setInputFiles(PHOTO)
-  await page.getByTestId(`duration-${styleDurations(style)[0]!.id}`).click()
-  await page.getByTestId('consent').check()
+  if (site.tool.outputKind === 'video') {
+    await page.getByTestId(`duration-${styleDurations(style)[0]!.id}`).click()
+  }
+  if (site.features.consentCheckbox) await page.getByTestId('consent').check()
   await page.getByTestId('generate').click()
   await expect(page.getByTestId('generation-status')).toHaveAttribute('data-status', 'succeeded', { timeout: 60_000 })
   const { generations } = await json<{ generations: Array<{ templateId: string }> }>(page.request.get('/api/generations'))
-  expect(generations.map((g) => g.templateId)).toEqual([style.id])
+  expect(generations.map((g) => g.templateId)).toEqual([site.tool.outputKind === 'video' ? style.id : site.tool.modes[0]!.id])
 })

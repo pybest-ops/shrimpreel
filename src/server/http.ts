@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import { outputExpiresAt } from './retention'
-import type { AppContext, GenerationRow, OrderRow, UserRow } from './types'
+import type { AppContext, GenerationRow, OrderRow, StoredInputMeta, StoredOutput, UserRow } from './types'
 import { ApiError, createId, nowIso } from './util'
 
 export function requireUser(c: Context<AppContext>): UserRow {
@@ -51,10 +51,66 @@ export async function audit(
     .run()
 }
 
+export function parseStoredOutputs(raw: string | null | undefined): StoredOutput[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (item): item is StoredOutput =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as StoredOutput).key === 'string' &&
+        typeof (item as StoredOutput).r2Key === 'string' &&
+        typeof (item as StoredOutput).contentType === 'string',
+    )
+  } catch {
+    return []
+  }
+}
+
+export function parseInputMeta(raw: string | null | undefined): StoredInputMeta | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return parsed && typeof parsed === 'object' ? (parsed as StoredInputMeta) : null
+  } catch {
+    return null
+  }
+}
+
 export function publicGeneration(g: GenerationRow) {
+  const ready = g.status === 'succeeded' && !g.removed_at && !g.expired_at
+  const stored = parseStoredOutputs(g.outputs_json)
+  const outputs = ready
+    ? stored.length > 0
+      ? stored.map((o) => ({
+          key: o.key,
+          label: o.label ?? o.key,
+          kind: o.kind,
+          contentType: o.contentType,
+          url: `/api/generations/${g.id}/outputs/${encodeURIComponent(o.key)}`,
+          bytes: o.bytes,
+        }))
+      : g.output_r2_key
+        ? [
+            {
+              key: 'result',
+              label: 'result',
+              kind: 'video' as const,
+              contentType: 'video/mp4',
+              url: `/api/generations/${g.id}/video`,
+            },
+          ]
+        : []
+    : []
+  const inputMeta = parseInputMeta(g.input_meta_json)
+  const hasMedia = ready && (stored.length > 0 || Boolean(g.output_r2_key))
   return {
     id: g.id,
     templateId: g.template_id,
+    modeId: inputMeta?.modeId ?? null,
+    fileName: inputMeta?.fileName ?? null,
     durationId: g.duration_id,
     durationSeconds: g.duration_seconds,
     creditsCost: g.credits_cost,
@@ -63,10 +119,12 @@ export function publicGeneration(g: GenerationRow) {
     refunded: g.refunded === 1,
     createdAt: g.created_at,
     completedAt: g.completed_at,
-    videoUrl: g.status === 'succeeded' && g.output_r2_key ? `/api/generations/${g.id}/video` : null,
+    // 兼容旧前端与测试：有视频或任意主输出时仍给出主地址
+    videoUrl: hasMedia ? (outputs[0]?.url ?? `/api/generations/${g.id}/video`) : null,
+    outputs,
     expired: Boolean(g.expired_at),
     removed: Boolean(g.removed_at),
-    expiresAt: g.output_r2_key ? outputExpiresAt(g.completed_at) : null,
+    expiresAt: hasMedia ? outputExpiresAt(g.completed_at) : null,
     shareId: g.share_id,
   }
 }

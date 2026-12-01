@@ -15,16 +15,87 @@ export const LOCALE_META: Record<Locale, { tag: string; ogLocale: string; name: 
 }
 
 export const site = {
-  keyword: 'Neon Shuffle',
-  brandName: 'Neon Shuffle AI',
-  logoMark: 'NS',
+  keyword: 'ClearFrame',
+  brandName: 'ClearFrame AI',
+  logoMark: 'CF',
   domain: 'example.com',
   supportEmail: 'support@example.com',
-  // 社媒平台名称（用于 “Viral on TikTok” 之类标签）
-  trendPlatform: 'TikTok',
+  // 社媒平台名称（可选，用于趋势标签等）
+  trendPlatform: 'Web',
   ogImage: '/og.png',
-  // 页面主题，可选值和效果见 src/lib/theme.ts
-  theme: 'classic' as ThemeName,
+  // 页面主题，可选值和效果见 src/lib/theme.ts（工具站默认 clean）
+  theme: 'clean' as ThemeName,
+
+  // 通用 AI 工具站配置：覆盖音频（denoisa / separate-vocals）、图片（放大 / 去背景）、视频三类模态。
+  // 首页版式、前后效果对比、示例文件一键试跑、定价折算、JSON-LD 和 /llms.txt 都从这里读取。
+  tool: {
+    // 首页首屏版式：centered = 居中大工作台（默认，适合绝大多数工具站）；split = 左工作台 + 右吸顶对比卡（适合竖屏视频/滤镜站）
+    heroLayout: 'centered' as HeroLayout,
+    // 主输出模态（audio | image | video）
+    outputKind: 'image' as MediaKind,
+    // 输入规格（前后端共用；音频站改为 audio/* 与 maxDurationSeconds，纯文本工具用 kind: 'none'）
+    input: {
+      kind: 'image' as MediaKind | 'none',
+      maxFiles: 1,
+      maxBytes: 10 * 1024 * 1024,
+      contentTypes: ['image/jpeg', 'image/png', 'image/webp'] as const,
+      maxDurationSeconds: null as number | null,
+      imageConstraints: { minSide: 300, maxRatio: 2.5 } as { minSide: number; maxRatio: number } | null,
+    },
+    // 工具模式：单模式时界面不显示模式切换；文案写在 src/content/<locale>.ts 的 tool.modes[id]
+    modes: [
+      {
+        id: 'enhance',
+        billing: { type: 'fixed', credits: 6 } as BillingRule,
+        outputs: [{ key: 'result', kind: 'image' as MediaKind, format: 'PNG' }],
+      },
+      {
+        id: 'upscale-4x',
+        billing: { type: 'fixed', credits: 12 } as BillingRule,
+        outputs: [{ key: 'result', kind: 'image' as MediaKind, format: 'PNG' }],
+      },
+    ] as const,
+    featuredModeId: null as string | null,
+    // 定价页每个积分包的“可处理量”折算；设为 null 时回退到旧时长折算或不显示
+    pricingEstimate: {
+      unit: 'image',
+      creditsPerUnit: 6,
+    } as PricingEstimate | null,
+    // 首页前后对比样例：同时驱动 Hero“试试示例”一键装填（走真实上传与队列生成）和 Examples 交互对比区。
+    // 文案（名称、说明）写在 src/content/<locale>.ts 的 tool.samples[id]
+    samples: [
+      {
+        id: 'portrait',
+        modeId: 'enhance',
+        kind: 'image',
+        before: { src: '/demo/sample-photo.jpg', width: 540, height: 720 },
+        after: { src: '/demo/ai1.jpg', width: 540, height: 960 },
+        aspectRatio: '4/3',
+        tryFile: { src: '/demo/sample-photo.jpg', filename: 'sample-portrait.jpg', mimeType: 'image/jpeg' },
+        credit: 'Demo sample · portrait',
+      },
+      {
+        id: 'product',
+        modeId: 'upscale-4x',
+        kind: 'image',
+        before: { src: '/demo/original.jpg', width: 540, height: 960 },
+        after: { src: '/demo/ai2.jpg', width: 540, height: 960 },
+        aspectRatio: '4/3',
+        tryFile: { src: '/demo/original.jpg', filename: 'sample-product.jpg', mimeType: 'image/jpeg' },
+        credit: 'Demo sample · detail',
+      },
+    ] as readonly ShowcaseSample[],
+    // Use Cases 场景区展示风格：icon = 轻图标卡片（默认），sample = 绑定样例对比，image = 图文交替
+    useCaseMedia: 'icon' as UseCaseMediaMode,
+  },
+
+  // 可选能力开关：按工具形态开关，不需要改公共代码。
+  // 音频降噪/去背景类子站通常把 consentCheckbox 和 phoneUpload 设为 false；真人换脸/视频站设为 true
+  features: {
+    consentCheckbox: true as boolean,
+    phoneUpload: true as boolean,
+    holidaySnow: false as boolean,
+  },
 
   // 生成模板的共用参数：provider 输出时长 = 源视频时长，所以每种风格的每个时长档位各有一段剪好的源视频（见 styles[].sources）。
   template: {
@@ -231,13 +302,13 @@ export const site = {
   // 文章正文的 faq 可选（content 的 articles[key].faq）：有就在正文后渲染折叠问答并输出 FAQPage 结构化数据
   // 段落的 table 可选（sections[i].table，{ head, rows }）：渲染在该段文字之后，第一列作行标题，适合对比表和规格表；窄屏横向滚动
   articles: [
-    { key: 'trend', slug: 'neon-shuffle-ai-trend', publishedAt: '2026-10-20', updatedAt: '2026-10-20', cover: '/guides/neon-shuffle-ai-trend.jpg' },
-    { key: 'howTo', slug: 'how-to-make-neon-shuffle-ai-video', publishedAt: '2026-10-20', updatedAt: '2026-10-20', style: 'neon-shuffle-v1', landing: true },
+    { key: 'trend', slug: 'ai-image-enhancement-guide', publishedAt: '2026-10-20', updatedAt: '2026-10-20', cover: '/guides/neon-shuffle-ai-trend.jpg' },
+    { key: 'howTo', slug: 'how-to-upscale-images-with-ai', publishedAt: '2026-10-20', updatedAt: '2026-10-20', style: 'neon-shuffle-v1', landing: true },
   ],
 
   seo: {
     // 长尾词：不输出 meta keywords（Google 不用），由 npm run seo:check 检查首页正文是否覆盖
-    secondaryKeywords: ['Neon Shuffle AI', 'Neon Shuffle video', 'Neon Shuffle trend', 'AI dance video'],
+    secondaryKeywords: ['ClearFrame AI', 'AI image enhancer', 'AI image upscaler', 'photo restoration'],
     // 首次上线日期与站点页面（首页、价格、法律页等）最近一次内容更新日期：首页视频 uploadDate、sitemap lastmod。文章用各自的日期
     publishedAt: '2026-10-20',
     updatedAt: '2026-10-20',
@@ -278,6 +349,155 @@ export const site = {
 
 export type DurationOption = (typeof site.durations)[number]
 export type CreditPackage = (typeof site.packages)[number]
+
+// 通用 AI 工具站类型定义（覆盖音频 / 图片 / 视频三类模态）
+export type MediaKind = 'audio' | 'image' | 'video'
+export type HeroLayout = 'centered' | 'split'
+export type UseCaseMediaMode = 'icon' | 'sample' | 'image'
+
+export type BillingRule =
+  | { type: 'fixed'; credits: number }
+  | { type: 'per_minute'; creditsPerMinute: number; minCredits?: number }
+  | { type: 'tiers'; tiers: readonly { id: string; credits: number; default?: boolean }[] }
+
+export interface ToolOutputSpec {
+  key: string
+  kind: MediaKind
+  format: string
+}
+
+export interface ToolMode {
+  id: string
+  billing: BillingRule
+  outputs: readonly ToolOutputSpec[]
+  provider?: string
+}
+
+export interface PricingEstimate {
+  unit: 'minute' | 'file' | 'image' | 'video'
+  creditsPerUnit: number
+}
+
+export interface SampleTryFile {
+  src: string
+  filename: string
+  mimeType: string
+}
+
+export type ShowcaseSample =
+  | {
+      id: string
+      modeId?: string
+      kind: 'audio'
+      before: { src: string }
+      after: readonly { key: string; src: string }[]
+      durationSeconds?: number
+      tryFile?: SampleTryFile
+      credit?: string
+    }
+  | {
+      id: string
+      modeId?: string
+      kind: 'image'
+      before: { src: string; width: number; height: number }
+      after: { src: string; width: number; height: number }
+      aspectRatio?: string
+      checkerboard?: boolean
+      tryFile?: SampleTryFile
+      credit?: string
+    }
+  | {
+      id: string
+      modeId?: string
+      kind: 'video'
+      before: { kind: 'image' | 'video'; src: string; poster?: string }
+      after: { src: string; poster: string }
+      aspectRatio?: '9:16' | '16:9' | '1:1'
+      tryFile?: SampleTryFile
+      credit?: string
+    }
+
+export const TOOL_MODES: readonly ToolMode[] = site.tool.modes
+export const defaultToolMode: ToolMode = TOOL_MODES[0]!
+export const featuredToolMode: ToolMode =
+  (site.tool.featuredModeId === null ? undefined : TOOL_MODES.find((m) => m.id === site.tool.featuredModeId)) ?? defaultToolMode
+export const DISPLAY_TOOL_MODES: readonly ToolMode[] = [featuredToolMode, ...TOOL_MODES.filter((m) => m !== featuredToolMode)]
+export const TOOL_SAMPLES: readonly ShowcaseSample[] = site.tool.samples
+
+export function findToolMode(id: string): ToolMode | undefined {
+  return TOOL_MODES.find((m) => m.id === id)
+}
+
+export function findToolSample(id: string): ShowcaseSample | undefined {
+  return TOOL_SAMPLES.find((s) => s.id === id)
+}
+
+// 积分包可处理量折算：按 site.tool.pricingEstimate 推导（如“约 10 张图”或“约 60 分钟音频”）
+export function packageEstimate(credits: number): { count: number; unit: PricingEstimate['unit'] } | null {
+  const est = site.tool.pricingEstimate
+  if (!est || est.creditsPerUnit <= 0) return null
+  const count = Math.floor(credits / est.creditsPerUnit)
+  return count > 0 ? { count, unit: est.unit } : null
+}
+
+// 通用计费计算：固定按次 / 按音视频时长向上取整按分钟 / 按档位选择（前后端共用，保证扣费与界面展示完全一致）
+export function calculateModeCredits(
+  mode: ToolMode,
+  options: { durationSeconds?: number | null; tierId?: string | null } = {},
+): { credits: number; tierId: string | null } | null {
+  const rule = mode.billing
+  if (rule.type === 'fixed') return { credits: rule.credits, tierId: null }
+  if (rule.type === 'per_minute') {
+    const secs = typeof options.durationSeconds === 'number' && Number.isFinite(options.durationSeconds) && options.durationSeconds > 0 ? options.durationSeconds : 60
+    const minutes = Math.max(1, Math.ceil(secs / 60))
+    const raw = minutes * rule.creditsPerMinute
+    const min = rule.minCredits ?? rule.creditsPerMinute
+    return { credits: Math.max(min, raw), tierId: null }
+  }
+  const chosen = options.tierId
+    ? rule.tiers.find((t) => t.id === options.tierId)
+    : (rule.tiers.find((t) => t.default) ?? rule.tiers[rule.tiers.length - 1])
+  if (!chosen) return null
+  return { credits: chosen.credits, tierId: chosen.id }
+}
+
+const FORMAT_TO_MIME: Record<string, string> = {
+  PNG: 'image/png',
+  JPG: 'image/jpeg',
+  JPEG: 'image/jpeg',
+  WEBP: 'image/webp',
+  WAV: 'audio/wav',
+  MP3: 'audio/mpeg',
+  M4A: 'audio/mp4',
+  FLAC: 'audio/flac',
+  OGG: 'audio/ogg',
+  MP4: 'video/mp4',
+  WEBM: 'video/webm',
+  MOV: 'video/quicktime',
+}
+
+const MIME_TO_EXT: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'audio/wav': 'wav',
+  'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/flac': 'flac',
+  'audio/ogg': 'ogg',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
+}
+
+export function contentTypeForFormat(format: string) {
+  return FORMAT_TO_MIME[format.trim().toUpperCase()] ?? 'application/octet-stream'
+}
+
+export function extensionForContentType(contentType: string) {
+  const base = contentType.split(';')[0]!.trim().toLowerCase()
+  return MIME_TO_EXT[base] ?? 'bin'
+}
 
 // 风格的两步走参数（yir）：首帧图和合成 prompt 跟着风格走
 export interface StyleScene {

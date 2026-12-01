@@ -51,7 +51,14 @@ const PAYMENT_SECRETS: Record<string, string[]> = {
   dodo: ['DODO_API_KEY', 'DODO_WEBHOOK_SECRET'],
   stripe: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'],
 }
-const VIDEO_SECRETS: Record<string, string[]> = { fal: ['FAL_KEY'], yir: ['YIR_API_KEY'], nanoapi: ['NANOAPI_API_KEY'], haomao: ['HAOMAO_API_KEY'] }
+const VIDEO_SECRETS: Record<string, string[]> = {
+  fal: ['FAL_KEY'],
+  yir: ['YIR_API_KEY'],
+  nanoapi: ['NANOAPI_API_KEY'],
+  haomao: ['HAOMAO_API_KEY'],
+  // 子站自定义工具服务商（src/tool/provider.ts）：所需密钥由子站按实际推理接口自行配置
+  tool: [],
+}
 const MODERATION_SECRETS: Record<string, string[]> = { openai: ['OPENAI_API_KEY'], none: [] }
 const PLACEHOLDER_HOSTS = /(^|\.)(example\.(com|org|net)|localhost)$|^127\.|SUBDOMAIN/i
 
@@ -152,8 +159,8 @@ export function checkConfig(input: ConfigInput): ConfigIssue[] {
 
   const video = vars('VIDEO_PROVIDER')
   if (video === 'mock') error('VIDEO_PROVIDER', 'VIDEO_PROVIDER=mock：生产环境提交生成会返回 503')
-  else if (!VIDEO_SECRETS[video]) error('VIDEO_PROVIDER', `未知的 VIDEO_PROVIDER=${video || '(空)'}，可选 fal、yir、nanoapi、haomao`)
-  else requireSecrets(VIDEO_SECRETS[video], `${video} 视频生成`)
+  else if (!VIDEO_SECRETS[video]) error('VIDEO_PROVIDER', `未知的 VIDEO_PROVIDER=${video || '(空)'}，可选 fal、yir、nanoapi、haomao、tool`)
+  else requireSecrets(VIDEO_SECRETS[video], `${video} 处理服务`)
   // 多人风格只有 haomao 支持（多张参考图）；其它服务商只会用主角照片，可选位置的照片会被接口拒绝
   const seatStyles = input.seatStyleIds ?? []
   if (seatStyles.length && video !== 'haomao' && video !== 'mock') {

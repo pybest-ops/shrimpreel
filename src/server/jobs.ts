@@ -1,10 +1,11 @@
-import { findStyle, findStyleDuration, site } from '#/config/site'
+import { defaultStyle, extensionForContentType, findStyle, findStyleDuration, findToolMode, site } from '#/config/site'
 import { jobToken, signedUploadUrl, templateSourceUrl } from './media'
 import { expireStatements, generationRefundStatements } from './credits'
+import { parseInputMeta } from './http'
 import { notifyGenerationFinished } from './notifications'
 import { moderateOutput } from './output-moderation'
 import { reconcilePendingOrders } from './reconcile'
-import type { GenerationRow, UploadRow, VideoJobMessage } from './types'
+import type { GenerationRow, StoredOutput, UploadRow, VideoJobMessage } from './types'
 import { sweepExpiredMedia, sweepHandoff } from './retention'
 import { grantDueSubscriptions } from './subscriptions'
 import { nowIso, isProduction } from './util'
@@ -140,7 +141,7 @@ export async function storeOutputFromUrl(
   await env.MEDIA.put(key, bytes, { httpMetadata })
   return true
 }
-const POLL_DELAY_SECONDS: Record<string, number> = { mock: 2, fal: 20, yir: 20, nanoapi: 30, haomao: 30 }
+const POLL_DELAY_SECONDS: Record<string, number> = { mock: 2, tool: 5, fal: 20, yir: 20, nanoapi: 30, haomao: 30 }
 
 export async function enqueueJob(env: Env, message: VideoJobMessage, delaySeconds = 0) {
   await env.VIDEO_QUEUE.send(message, delaySeconds > 0 ? { delaySeconds } : undefined)
@@ -196,16 +197,19 @@ async function submitGeneration(env: Env, generation: GenerationRow) {
     .run()
   if (!claimed.meta.changes) return
 
-  const style = findStyle(generation.template_id)
+  const inputMeta = parseInputMeta(generation.input_meta_json)
+  const toolMode = inputMeta?.modeId ? findToolMode(inputMeta.modeId) : undefined
+  const style = findStyle(generation.template_id) ?? (toolMode ? defaultStyle : undefined)
   const duration = style ? findStyleDuration(style, generation.duration_id) : undefined
-  const sourceFile = duration ? style?.sources[duration.id] : undefined
+  const sourceFile = duration ? style?.sources[duration.id] : toolMode ? defaultStyle.sources[site.durations[0]!.id] : undefined
   const upload = await env.DB.prepare('SELECT * FROM uploads WHERE id = ?').bind(generation.upload_id).first<UploadRow>()
   // 双人生成还要第二张照片，同样不能缺或过期
   const secondUpload = generation.second_upload_id
     ? await env.DB.prepare('SELECT * FROM uploads WHERE id = ?').bind(generation.second_upload_id).first<UploadRow>()
     : null
   const secondMissing = Boolean(generation.second_upload_id) && (!secondUpload || Boolean(secondUpload.expired_at))
-  if (!duration || !style || !sourceFile || !upload || upload.expired_at || secondMissing) {
+  const invalidVideo = !toolMode && (!duration || !style || !sourceFile)
+  if (invalidVideo || !style || !upload || upload.expired_at || secondMissing) {
     await failGeneration(env, generation.id, 'invalid_input', 'Upload, style or duration no longer exists')
     return
   }
@@ -233,16 +237,19 @@ async function submitGeneration(env: Env, generation: GenerationRow) {
     const result = await provider.submit({
       generationId: generation.id,
       style,
+      toolMode,
+      inputMeta,
+      uploadContentType: upload.content_type,
       durationSeconds: generation.duration_seconds,
       imageUrl: await signedUploadUrl(env, upload.id, Date.parse(generation.created_at)),
       imageKey: upload.r2_key,
       imageUrls: await Promise.all(
         [upload, ...(secondUpload ? [secondUpload] : [])].map((u) => signedUploadUrl(env, u.id, Date.parse(generation.created_at))),
       ),
-      sourceVideoUrl: templateSourceUrl(env, sourceFile),
-      sourceVideoKey: `templates/${sourceFile}`,
+      sourceVideoUrl: sourceFile ? templateSourceUrl(env, sourceFile) : '',
+      sourceVideoKey: sourceFile ? `templates/${sourceFile}` : '',
       seatImages,
-      audioKey: style.audio?.[duration.id] ? `templates/${style.audio[duration.id]}` : undefined,
+      audioKey: duration && style.audio?.[duration.id] ? `templates/${style.audio[duration.id]}` : undefined,
       webhookUrl: webhookUrl.toString(),
       meta: baseMeta,
       isRetry: generation.attempts > 0,
@@ -307,8 +314,97 @@ async function pollGeneration(env: Env, generation: GenerationRow) {
     return
   }
 
-  const outputKey = `outputs/${generation.user_id}/${generation.id}.mp4`
   const now = nowIso()
+
+  // 多模态单/多输出路径（图片 / 音频 / 多轨分轨 / 非视频结果）：按真实 contentType 逐个转存 R2 并写入 outputs_json
+  if (status.outputs && status.outputs.length > 0) {
+    const stored: StoredOutput[] = []
+    const writtenKeys: string[] = []
+    for (const item of status.outputs) {
+      const safeKey = item.key.replace(/[^a-zA-Z0-9_-]/g, '_') || 'result'
+      const ext = extensionForContentType(item.contentType)
+      const destKey = `outputs/${generation.user_id}/${generation.id}-${safeKey}.${ext}`
+      let bytesSize: number | undefined
+      if (item.url) {
+        const response = await fetchSafeOutput(env, item.url)
+        const contentType = item.contentType || response.headers.get('content-type') || 'application/octet-stream'
+        const header = response.headers.get('content-length')
+        const declared = header === null ? NaN : Number(header)
+        if (Number.isSafeInteger(declared) && declared > MAX_BUFFERED_OUTPUT_BYTES) {
+          if (declared > MAX_OUTPUT_BYTES) {
+            await response.body?.cancel()
+            if (writtenKeys.length) await env.MEDIA.delete(writtenKeys)
+            await failGeneration(env, generation.id, 'output_too_large', 'Provider output exceeds the size limit')
+            return
+          }
+          await env.MEDIA.put(destKey, response.body, { httpMetadata: { contentType } })
+          bytesSize = declared
+        } else {
+          const buf = await readBoundedBody(response, declared, MAX_BUFFERED_OUTPUT_BYTES)
+          if (!buf) {
+            if (writtenKeys.length) await env.MEDIA.delete(writtenKeys)
+            await failGeneration(env, generation.id, 'output_too_large', 'Provider output exceeds the size limit')
+            return
+          }
+          await env.MEDIA.put(destKey, buf, { httpMetadata: { contentType } })
+          bytesSize = buf.byteLength
+        }
+        writtenKeys.push(destKey)
+        stored.push({ key: safeKey, label: item.label ?? safeKey, kind: item.kind, contentType, r2Key: destKey, bytes: bytesSize })
+      } else if (item.r2Key) {
+        const source = await env.MEDIA.get(item.r2Key)
+        if (!source) {
+          if (writtenKeys.length) await env.MEDIA.delete(writtenKeys)
+          await failGeneration(env, generation.id, 'output_missing', `R2 object ${item.r2Key} not found`)
+          return
+        }
+        if (source.size > MAX_OUTPUT_BYTES) {
+          await source.body.cancel()
+          if (writtenKeys.length) await env.MEDIA.delete(writtenKeys)
+          await failGeneration(env, generation.id, 'output_too_large', 'Provider output exceeds the size limit')
+          return
+        }
+        const contentType = item.contentType || source.httpMetadata?.contentType || 'application/octet-stream'
+        if (source.size > MAX_BUFFERED_OUTPUT_BYTES) {
+          await env.MEDIA.put(destKey, source.body, { httpMetadata: { contentType } })
+        } else {
+          await env.MEDIA.put(destKey, new Uint8Array(await source.arrayBuffer()), { httpMetadata: { contentType } })
+        }
+        bytesSize = source.size
+        writtenKeys.push(destKey)
+        stored.push({ key: safeKey, label: item.label ?? safeKey, kind: item.kind, contentType, r2Key: destKey, bytes: bytesSize })
+      }
+    }
+    if (!stored.length) {
+      await failGeneration(env, generation.id, 'output_missing', 'Provider completed without outputs')
+      return
+    }
+    const costCents = status.costCents ?? provider.costCents(generation.duration_seconds, generation.template_id)
+    const saved = await env.DB.prepare(
+      `UPDATE generations SET status = 'succeeded', output_r2_key = ?, outputs_json = ?, provider_cost_cents = ?, completed_at = ?, updated_at = ?
+       WHERE id = ? AND status = 'processing'`,
+    )
+      .bind(stored[0]!.r2Key, JSON.stringify(stored), costCents, now, now, generation.id)
+      .run()
+    if (saved.meta.changes) {
+      await notifyGenerationFinished(env, generation.id)
+      return
+    }
+    const current = await env.DB.prepare('SELECT status FROM generations WHERE id = ?').bind(generation.id).first<{ status: string }>()
+    if (current?.status === 'succeeded') return
+    if (writtenKeys.length) await env.MEDIA.delete(writtenKeys)
+    await env.DB.prepare('UPDATE generations SET provider_cost_cents = ? WHERE id = ? AND provider_cost_cents IS NULL')
+      .bind(costCents, generation.id)
+      .run()
+    return
+  }
+
+  if (!status.output) {
+    await failGeneration(env, generation.id, 'output_missing', 'Provider completed without output')
+    return
+  }
+
+  const outputKey = `outputs/${generation.user_id}/${generation.id}.mp4`
   const musicFile = findStyle(generation.template_id)?.music?.[generation.duration_id]
   const xmpFields = site.aiMetadata.enabled
     ? {
@@ -382,11 +478,12 @@ async function pollGeneration(env: Env, generation: GenerationRow) {
     await tagOutputWithXmp(env.MEDIA, outputKey, xmpFields)
   }
   const costCents = status.costCents ?? provider.costCents(generation.duration_seconds, generation.template_id)
+  const videoOutputs: StoredOutput[] = [{ key: 'result', label: 'Video', kind: 'video', contentType: VIDEO_CONTENT_TYPE, r2Key: outputKey }]
   const saved = await env.DB.prepare(
-    `UPDATE generations SET status = 'succeeded', output_r2_key = ?, provider_cost_cents = ?, completed_at = ?, updated_at = ?
+    `UPDATE generations SET status = 'succeeded', output_r2_key = ?, outputs_json = ?, provider_cost_cents = ?, completed_at = ?, updated_at = ?
      WHERE id = ? AND status = 'processing'`,
   )
-    .bind(outputKey, costCents, now, now, generation.id)
+    .bind(outputKey, JSON.stringify(videoOutputs), costCents, now, now, generation.id)
     .run()
   if (saved.meta.changes) {
     await notifyGenerationFinished(env, generation.id)

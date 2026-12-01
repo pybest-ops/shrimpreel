@@ -47,6 +47,7 @@
 | `FAL_KEY` | `VIDEO_PROVIDER=fal` | |
 | `YIR_API_KEY` | `VIDEO_PROVIDER=yir` | 可选 secret，类型声明在 `src/env.d.ts`。建议在 yir Console 给这个 Key 设月度额度，见 README 的“视频服务商” |
 | `HAOMAO_API_KEY` | `VIDEO_PROVIDER=haomao` | 可选 secret，类型声明在 `src/env.d.ts`。haomaotoken 没有余额查询接口，后台“测试连接”只确认配了 Key，见 README 的“视频服务商” |
+| `REPLICATE_API_TOKEN`、`TOOL_API_KEY` | `VIDEO_PROVIDER=tool`（按需） | 可选 secret，供子站在 `src/tool/provider.ts` 里接入 Replicate、音频/图片模型或自建推理接口使用，类型声明在 `src/env.d.ts` |
 | `NANOAPI_API_KEY` | `VIDEO_PROVIDER=nanoapi` | 可选 secret，类型声明在 `src/env.d.ts`。NanoAPI 没有月度额度，余额用完提交会返回 402，见 README 的“视频服务商” |
 | `OPENAI_API_KEY` | `MODERATION_PROVIDER=openai` | 可选 secret，类型声明在 `src/env.d.ts` |
 | `TURNSTILE_SECRET_KEY` | 配了 `TURNSTILE_SITE_KEY` | 同上 |

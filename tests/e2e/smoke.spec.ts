@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { cheapestPackageCovering, formatPrice, site } from '../../src/config/site'
+import { TOOL_MODES, calculateModeCredits, cheapestPackageCovering, defaultToolMode, formatPrice, site } from '../../src/config/site'
 import { PHOTO, SHORTEST, SOLO_HOME, content, credits, devLogin, ledger, pkg, uniqueEmail } from './helpers'
 
+const IS_TOOL_MODE = site.tool.outputKind !== 'video'
 const STARTER = pkg('starter').credits
-const SHORT = SHORTEST.credits
+const DEFAULT_COST = IS_TOOL_MODE ? calculateModeCredits(defaultToolMode)!.credits : SHORTEST.credits
+const HIGHEST_MODE = TOOL_MODES[TOOL_MODES.length - 1]!
+const HIGHEST_COST = IS_TOOL_MODE ? calculateModeCredits(HIGHEST_MODE)!.credits : site.durations[site.durations.length - 1]!.credits
 
 // 最小主路径：真实 UI 操作，mock 支付 + mock 生成，验证积分、视频、账单三处数据一致
 // 未登录点购买：弹登录窗（不整页跳 /sign-in），URL 停在定价页
@@ -48,16 +51,20 @@ test('新用户：登录 → 购买 → 生成 → 个人中心看到视频与�
   // 按钮出现 = 已水合且会话加载完；之前的输入事件 React 接收不到
   await expect(page.getByTestId('generate')).toBeVisible()
   await page.getByTestId('photo-input').setInputFiles(PHOTO)
-  await page.getByTestId(`duration-${SHORTEST.id}`).click()
-  await page.getByTestId('consent').check()
+  if (IS_TOOL_MODE) {
+    if (TOOL_MODES.length > 1) await page.getByTestId(`mode-${defaultToolMode.id}`).click()
+  } else {
+    await page.getByTestId(`duration-${SHORTEST.id}`).click()
+  }
+  if (site.features.consentCheckbox) await page.getByTestId('consent').check()
   await expect(page.getByTestId('generate')).toBeEnabled()
   await page.getByTestId('generate').click()
   await expect(page.getByTestId('generation-status')).toHaveAttribute('data-status', 'succeeded', { timeout: 60_000 })
-  await expect(page.getByTestId('generation-video')).toBeVisible()
-  // 成片带 AI 生成标识与保存期限提示
+  await expect(page.getByTestId('generation-output')).toBeVisible()
+  // 结果带 AI 生成标识与保存期限提示
   await expect(page.getByTestId('generator').getByTestId('ai-badge')).toBeVisible()
   await expect(page.getByTestId('ai-notice')).toContainText('AI-generated')
-  await expect(page.getByTestId('nav-credits')).toHaveText(`${STARTER - SHORT} credits`)
+  await expect(page.getByTestId('nav-credits')).toHaveText(`${STARTER - DEFAULT_COST} credits`)
   await shot('04-generation-succeeded')
 
   await page.goto('/dashboard')
@@ -66,10 +73,13 @@ test('新用户：登录 → 购买 → 生成 → 个人中心看到视频与�
   await expect(item).toHaveAttribute('data-status', 'succeeded')
   await expect(item).toHaveAttribute('data-media', 'available')
   await expect(item.getByTestId('ai-badge')).toBeVisible()
-  const src = await item.locator('video').getAttribute('src')
-  const video = await page.request.get(src!)
-  expect(video.status()).toBe(200)
-  expect(video.headers()['content-type']).toBe('video/mp4')
+  const mediaSelector = site.tool.outputKind === 'image' ? '[data-testid="output-image"]' : site.tool.outputKind === 'audio' ? 'audio' : 'video'
+  const src = await item.locator(mediaSelector).first().getAttribute('src')
+  const outputRes = await page.request.get(src!)
+  expect(outputRes.status()).toBe(200)
+  if (site.tool.outputKind === 'image') expect(outputRes.headers()['content-type']).toMatch(/^image\//)
+  else if (site.tool.outputKind === 'audio') expect(outputRes.headers()['content-type']).toMatch(/^audio\//)
+  else expect(outputRes.headers()['content-type']).toBe('video/mp4')
   await shot('05-dashboard')
 
   await page.goto('/dashboard/billing')
@@ -78,7 +88,7 @@ test('新用户：登录 → 购买 → 生成 → 个人中心看到视频与�
   await shot('06-billing')
   const entries = await ledger(page.request)
   expect(entries.map((e) => [e.reason, e.delta]).sort()).toEqual([
-    ['generation', -SHORT],
+    ['generation', -DEFAULT_COST],
     ['purchase', STARTER],
   ])
 })
@@ -102,14 +112,18 @@ test('中文站：购买流程全程保持 /zh 前缀', async ({ page }) => {
 test('生成器就地购买：余额不足时按钮是够用的最便宜的包，点击进收银台，付款后积分到账', async ({ page }) => {
   await devLogin(page.request, uniqueEmail('inline-buy'))
   const balance = await credits(page.request)
-  const longest = site.durations[site.durations.length - 1]!
-  const shortfall = longest.credits - balance
+  const shortfall = HIGHEST_COST - balance
   expect(shortfall, '注册赠送已够用时本用例没有意义').toBeGreaterThan(0)
   const pack = cheapestPackageCovering(shortfall)!
 
   await page.goto(SOLO_HOME)
   await expect(page.getByTestId('generator-balance')).toBeVisible()
-  await page.getByTestId(`duration-${longest.id}`).click()
+  if (IS_TOOL_MODE) {
+    if (TOOL_MODES.length > 1) await page.getByTestId(`mode-${HIGHEST_MODE.id}`).click()
+  } else {
+    const longest = site.durations[site.durations.length - 1]!
+    await page.getByTestId(`duration-${longest.id}`).click()
+  }
   const buy = page.getByTestId('generator-buy')
   await expect(buy).toHaveText(content.en.generator.ctaBuyPack(pack.credits, formatPrice(pack.priceCents, pack.currency)))
   await expect(page.getByTestId('generator-see-packs')).toHaveAttribute('href', '/pricing')

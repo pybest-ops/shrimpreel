@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { devices, expect, test, type Page } from '@playwright/test'
-import { STYLES, cheapestPackageCovering, defaultStyle, formatPrice, site, stylePhotoCount } from '../../src/config/site'
+import { STYLES, TOOL_MODES, calculateModeCredits, cheapestPackageCovering, defaultStyle, featuredToolMode, formatPrice, site, stylePhotoCount } from '../../src/config/site'
 import { ORIGIN, PHOTO, SOLO_HOME, content, json, post, uniqueEmail } from './helpers'
 
 const en = content.en
+const IS_TOOL_MODE = site.tool.outputKind !== 'video'
 const OTHER_DURATION = site.durations[0]!
 const LONGEST = site.durations[site.durations.length - 1]!
+const OTHER_MODE = TOOL_MODES.find((m) => m.id !== featuredToolMode.id) ?? featuredToolMode
 
 // 水合完成的标志：会话加载完，CTA 出现
 async function ready(page: Page) {
@@ -16,18 +18,23 @@ test('访客草稿跨登录和付款保留：照片、风格、时长、授权�
   expect(OTHER_DURATION.id, '默认时长是最后一档，本用例选第一档').not.toBe(LONGEST.id)
   // 换成另一个按全站时长计费的单人风格（双人风格要两张照片、时长另算）
   const otherStyle = STYLES.find((s) => s !== defaultStyle && stylePhotoCount(s) === 1 && !s.durations) ?? null
-  const cheapest = cheapestPackageCovering(OTHER_DURATION.credits)!
+  const expectedCredits = IS_TOOL_MODE ? calculateModeCredits(OTHER_MODE)!.credits : OTHER_DURATION.credits
+  const cheapest = cheapestPackageCovering(expectedCredits)!
 
   await page.goto(SOLO_HOME)
   await ready(page)
   await page.getByTestId('photo-input').setInputFiles(PHOTO)
   await expect(page.getByText(en.generator.uploaded)).toBeVisible()
-  if (otherStyle) await page.getByTestId(`style-${otherStyle.id}`).click()
-  await page.getByTestId(`duration-${OTHER_DURATION.id}`).click()
+  if (IS_TOOL_MODE) {
+    if (TOOL_MODES.length > 1) await page.getByTestId(`mode-${OTHER_MODE.id}`).click()
+  } else {
+    if (otherStyle) await page.getByTestId(`style-${otherStyle.id}`).click()
+    await page.getByTestId(`duration-${OTHER_DURATION.id}`).click()
+  }
   await page.getByTestId('consent').check()
   await expect(page.getByTestId('generator-draft-kept')).toHaveText(en.generator.draftKept)
   await expect(page.getByTestId('generator-guest-price')).toHaveText(
-    en.generator.guestPrice(OTHER_DURATION.credits, formatPrice(cheapest.priceCents, cheapest.currency)),
+    en.generator.guestPrice(expectedCredits, formatPrice(cheapest.priceCents, cheapest.currency)),
   )
 
   // 草稿写入 IndexedDB 是异步的，确认最后一次改动（授权勾选）已写入后再整页跳转
@@ -69,8 +76,12 @@ test('访客草稿跨登录和付款保留：照片、风格、时长、授权�
   await expect(page.getByTestId('generator-buy')).toBeVisible()
   await expect(generator.getByText(en.generator.uploaded)).toBeVisible()
   await expect(page.getByTestId('consent')).toBeChecked()
-  await expect(page.getByTestId(`duration-${OTHER_DURATION.id}`)).toHaveAttribute('aria-checked', 'true')
-  if (otherStyle) await expect(page.getByTestId(`style-${otherStyle.id}`)).toHaveAttribute('aria-checked', 'true')
+  if (IS_TOOL_MODE) {
+    if (TOOL_MODES.length > 1) await expect(page.getByTestId(`mode-${OTHER_MODE.id}`)).toHaveAttribute('aria-checked', 'true')
+  } else {
+    await expect(page.getByTestId(`duration-${OTHER_DURATION.id}`)).toHaveAttribute('aria-checked', 'true')
+    if (otherStyle) await expect(page.getByTestId(`style-${otherStyle.id}`)).toHaveAttribute('aria-checked', 'true')
+  }
 
   // 余额不足：就地买包，付完回到 /#create，照片仍在
   await expect(page.getByTestId('generator-buy')).toHaveText(en.generator.ctaBuyPack(cheapest.credits, formatPrice(cheapest.priceCents, cheapest.currency)))
@@ -81,7 +92,11 @@ test('访客草稿跨登录和付款保留：照片、风格、时长、授权�
   await page.getByTestId('checkout-result').locator('a[href$="#create"]').click()
   await expect(page.getByTestId('generate')).toBeEnabled()
   await expect(generator.getByText(en.generator.uploaded)).toBeVisible()
-  await expect(page.getByTestId(`duration-${OTHER_DURATION.id}`)).toHaveAttribute('aria-checked', 'true')
+  if (IS_TOOL_MODE) {
+    if (TOOL_MODES.length > 1) await expect(page.getByTestId(`mode-${OTHER_MODE.id}`)).toHaveAttribute('aria-checked', 'true')
+  } else {
+    await expect(page.getByTestId(`duration-${OTHER_DURATION.id}`)).toHaveAttribute('aria-checked', 'true')
+  }
 
   await page.getByTestId('generate').click()
   await expect(page.getByTestId('generation-status')).toHaveAttribute('data-status', 'succeeded', { timeout: 60_000 })

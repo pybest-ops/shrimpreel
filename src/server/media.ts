@@ -308,16 +308,43 @@ export function sniffImageType(bytes: Uint8Array): 'image/jpeg' | 'image/png' | 
   return null
 }
 
-// 图片上传的共用校验（/api/uploads 与手机传图 /api/handoff/photo 同一套）：
-// 没有 Content-Length（分块上传）时 formData() 会把整个请求体读进内存，直接拒绝；浏览器上传表单总会带长度
+// 多模态文件头魔数嗅探（图片 / 音频 / 视频），防止客户端伪造 Content-Type
+export function sniffMediaType(bytes: Uint8Array, allowed?: readonly string[]): string | null {
+  const image = sniffImageType(bytes)
+  if (image) return image
+  const ascii = (start: number, end: number) => (bytes.length >= end ? String.fromCharCode(...bytes.slice(start, end)) : '')
+  // WAV: RIFF....WAVE
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WAVE') return 'audio/wav'
+  // FLAC: fLaC
+  if (ascii(0, 4) === 'fLaC') return 'audio/flac'
+  // OGG: OggS
+  if (ascii(0, 4) === 'OggS') return 'audio/ogg'
+  // MP3: ID3 标签或帧同步字节 0xFF 0xE0..0xFF
+  if (ascii(0, 3) === 'ID3' || (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0)) return 'audio/mpeg'
+  // WebM / Matroska: EBML 头 1A 45 DF A3
+  if (bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return 'video/webm'
+  // ISO BMFF (MP4 / M4A / MOV): offset 4 == 'ftyp'
+  if (ascii(4, 8) === 'ftyp') {
+    const brand = ascii(8, 12)
+    if (brand === 'qt  ') return 'video/quicktime'
+    if (brand.startsWith('M4A') || brand === 'M4B ') return 'audio/mp4'
+    // 通用 isom/mp42 等既可能是 mp4 也可能是纯音频 m4a：若站点只允许 audio/mp4 则归为 audio/mp4
+    if (allowed && allowed.includes('audio/mp4') && !allowed.includes('video/mp4')) return 'audio/mp4'
+    return 'video/mp4'
+  }
+  return null
+}
+
+// 上传表单的共用校验：没有 Content-Length（分块上传）时 formData() 会把整个请求体读进内存，直接拒绝
 export async function readUploadForm(c: Context<AppContext>): Promise<FormData | null> {
   const header = c.req.header('content-length')
   if (!header || !/^\d+$/.test(header)) throw new ApiError(411, 'length_required')
-  if (Number(header) > site.upload.maxBytes + 64 * 1024) throw new ApiError(413, 'file_too_large')
+  const limit = Math.max(site.upload.maxBytes, site.tool.input.maxBytes)
+  if (Number(header) > limit + 64 * 1024) throw new ApiError(413, 'file_too_large')
   return c.req.raw.formData().catch(() => null)
 }
 
-// 取出 file 字段，按大小和文件头魔数校验，返回字节与嗅探出的类型
+// 取出 file 字段，按大小和文件头魔数校验图片（供手机传图 handoff 等图片专用入口使用）
 export async function readImageFile(form: FormData | null) {
   const file = form?.get('file')
   if (!file || typeof file === 'string') throw new ApiError(400, 'missing_file')
@@ -331,6 +358,32 @@ export async function readImageFile(form: FormData | null) {
   const problem = imageProblem(imageSize(bytes, contentType))
   if (problem) throw new ApiError(422, problem)
   return { bytes, contentType }
+}
+
+// 多模态工具站上传校验：按 site.tool.input 校验大小、真实文件头魔数；仅图片且配置了 imageConstraints 时检查尺寸与比例
+export async function readToolFile(form: FormData | null) {
+  const file = form?.get('file')
+  if (!file || typeof file === 'string') throw new ApiError(400, 'missing_file')
+  const input = site.tool.input
+  if (file.size > input.maxBytes) throw new ApiError(413, 'file_too_large')
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const allowed = input.contentTypes as readonly string[]
+  const contentType = sniffMediaType(bytes, allowed)
+  if (!contentType || !allowed.includes(contentType)) {
+    throw new ApiError(415, 'unsupported_file_type')
+  }
+  if (contentType === 'image/jpeg' || contentType === 'image/png' || contentType === 'image/webp') {
+    const constraints = input.imageConstraints
+    if (constraints) {
+      const size = imageSize(bytes, contentType)
+      if (size && size.width && size.height) {
+        const short = Math.min(size.width, size.height)
+        if (short < constraints.minSide) throw new ApiError(422, 'photo_too_small')
+        if (Math.max(size.width, size.height) / short > constraints.maxRatio) throw new ApiError(422, 'photo_bad_ratio')
+      }
+    }
+  }
+  return { bytes, contentType, fileName: file.name || null }
 }
 
 // 从文件头读宽高：JPEG 找 SOF 段、PNG 读 IHDR、WebP 读 VP8 / VP8L / VP8X 头。读不出返回 null（放行）。

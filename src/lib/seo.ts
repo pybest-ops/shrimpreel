@@ -1,6 +1,6 @@
 // 结构化数据（JSON-LD）。全部由 site 配置与文案生成，上新词无需改这里。
 // 注意：不要编造 aggregateRating / review，SoftwareApplication 没有评分时拿不到星级富结果，但实体信息仍会被理解。
-import { defaultStyle, localePath, sellingPlans, site, type Locale } from '#/config/site'
+import { TOOL_SAMPLES, defaultStyle, localePath, sellingPlans, site, type Locale } from '#/config/site'
 import { absoluteUrl, htmlLang } from './i18n'
 
 const ORG_ID = absoluteUrl('/#organization')
@@ -43,10 +43,16 @@ function softwareApplication(locale: Locale, description: string) {
   }
 }
 
-// 首页：组织 + 网站 + 应用（免费档、积分包和在售订阅汇总成 AggregateOffer）+ 示例视频
+// 首页：组织 + 网站 + 应用（免费档、积分包和在售订阅汇总成 AggregateOffer）+ 仅视频工具站时附带 VideoObject
 export function homeJsonLd(locale: Locale, description: string, video: { name: string; description: string }) {
   const prices = [...(site.seo.hasFreeTier ? [0] : []), ...[...site.packages, ...sellingPlans].map((p) => p.priceCents)]
-  const sample = defaultStyle.examples.aiVersions[0]
+  const videoSample = TOOL_SAMPLES.find((item) => item.kind === 'video')
+  const legacySample = site.tool.outputKind === 'video' ? defaultStyle.examples.aiVersions[0] : undefined
+  const videoObj = videoSample
+    ? { poster: videoSample.after.poster, video: videoSample.after.src }
+    : legacySample
+      ? { poster: legacySample.poster, video: legacySample.video }
+      : undefined
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -62,14 +68,14 @@ export function homeJsonLd(locale: Locale, description: string, video: { name: s
           offerCount: prices.length,
         },
       },
-      ...(sample
+      ...(videoObj
         ? [
             {
               '@type': 'VideoObject',
               name: video.name,
               description: video.description,
-              thumbnailUrl: absoluteUrl(sample.poster),
-              contentUrl: absoluteUrl(sample.video),
+              thumbnailUrl: absoluteUrl(videoObj.poster),
+              contentUrl: absoluteUrl(videoObj.video),
               uploadDate: `${site.seo.publishedAt}T00:00:00+00:00`,
               inLanguage: htmlLang(locale),
             },

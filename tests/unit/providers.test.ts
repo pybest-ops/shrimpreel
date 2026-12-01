@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { activePaymentProviderId } from '#/server/payments'
 import { defaultStyle } from '#/config/site'
 import { createFalProvider } from '#/server/video/fal'
-import { activeVideoProviderId, videoProviderIdForStyle } from '#/server/video'
+import { activeVideoProviderId, getVideoProvider, videoProviderIdForStyle } from '#/server/video'
 
 // mock 支付/生成在生产环境必须不可用，否则任何人都能免费充值
 describe('provider 选择', () => {
@@ -21,13 +21,16 @@ describe('provider 选择', () => {
     expect(() => activePaymentProviderId(env({ APP_ENV: 'development', PAYMENT_PROVIDER: 'creem' }))).toThrow()
   })
 
-  it('生产环境正常选择 waffo / dodo / fal / yir / nanoapi / haomao', () => {
+  it('生产环境正常选择 waffo / dodo / fal / yir / nanoapi / haomao / tool', () => {
     expect(activePaymentProviderId(env({ APP_ENV: 'production', PAYMENT_PROVIDER: 'waffo' }))).toBe('waffo')
     expect(activePaymentProviderId(env({ APP_ENV: 'production', PAYMENT_PROVIDER: 'dodo' }))).toBe('dodo')
     expect(activeVideoProviderId(env({ APP_ENV: 'production', VIDEO_PROVIDER: 'fal' }))).toBe('fal')
     expect(activeVideoProviderId(env({ APP_ENV: 'production', VIDEO_PROVIDER: 'yir' }))).toBe('yir')
     expect(activeVideoProviderId(env({ APP_ENV: 'production', VIDEO_PROVIDER: 'nanoapi' }))).toBe('nanoapi')
     expect(activeVideoProviderId(env({ APP_ENV: 'production', VIDEO_PROVIDER: 'haomao' }))).toBe('haomao')
+    expect(activeVideoProviderId(env({ APP_ENV: 'production', VIDEO_PROVIDER: 'tool' }))).toBe('tool')
+    // 模板默认未实现 src/tool/provider.ts 时，选择 tool 应明确报 503
+    expect(() => getVideoProvider(env({ APP_ENV: 'production', VIDEO_PROVIDER: 'tool' }), 'tool')).toThrow(/src\/tool\/provider\.ts/)
   })
 })
 

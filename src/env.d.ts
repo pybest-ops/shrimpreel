@@ -5,6 +5,8 @@ interface Env {
   YIR_API_KEY?: string
   NANOAPI_API_KEY?: string
   HAOMAO_API_KEY?: string
+  REPLICATE_API_TOKEN?: string
+  TOOL_API_KEY?: string
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string
   PAYMENT_NOTIFY_WEBHOOK_URL?: string

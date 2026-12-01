@@ -71,6 +71,7 @@ describe('checkConfig', () => {
     expect(keys(ready({ vars: { VIDEO_PROVIDER: 'yir' }, secrets: { YIR_API_KEY: 'y' } }))).toEqual([])
     expect(keys(ready({ vars: { VIDEO_PROVIDER: 'nanoapi' } }))).toEqual(['error:NANOAPI_API_KEY'])
     expect(keys(ready({ vars: { VIDEO_PROVIDER: 'haomao' } }))).toEqual(['error:HAOMAO_API_KEY'])
+    expect(keys(ready({ vars: { VIDEO_PROVIDER: 'tool' } }))).toEqual([])
     // 多人风格只有 haomao 支持
     expect(keys({ ...ready(), seatStyleIds: ['band-v1'] })).toEqual(['error:VIDEO_PROVIDER'])
     expect(keys({ ...ready({ vars: { VIDEO_PROVIDER: 'haomao' }, secrets: { HAOMAO_API_KEY: 'h' } }), seatStyleIds: ['band-v1'] })).toEqual([])

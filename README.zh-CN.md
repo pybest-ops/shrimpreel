@@ -4,7 +4,22 @@
 
 作者：[浅水虾](https://x.com/qianshuixia2026)，一只朝着深海出发的浅水虾。
 
-开源的“一张照片 → 跟拍某个爆款视频模板”AI 视频 SaaS 模板。每追一个新热词就建一个站：从本模板建仓库，改配置、文案和素材即可上线。全部跑在 Cloudflare 上：Workers + D1 + R2 + KV + Queues + Rate Limiting + Cron。
+开源的多模态 AI 工具站 SaaS 母模板（支持 **图片 / 音频（含多轨分轨）/ 视频**），基于 ShrimpReel 的 Cloudflare 全栈底座（Workers + D1 + R2 + KV + Queues + Rate Limiting + Cron）。默认示例站为图片增强工具 **ClearFrame AI**（`clean` 主题 + 居中工作台 + 图片前后拖拽滑块 + 内置示例一键真实入队试跑）。
+
+## 作为多模态 AI 工具站母模板使用
+
+- **开新工具站（图片 / 音频 / 视频）**：
+  ```bash
+  node scripts/new-site.mjs --keyword "Denoisa" --domain denoisa.com --modality audio --write
+  node scripts/new-site.mjs --keyword "Separate Vocals" --domain separate-vocals.com --modality audio --write
+  node scripts/new-site.mjs --keyword "ClearFrame" --domain clearframe.ai --modality image --write
+  ```
+- **站点差异层（与母模板同步零冲突）**：`src/config/site.ts`、`src/content/*`、`src/tool/*`、`public/*`、`seed/`、`wrangler.jsonc`、`package.json`（由 `scripts/sync-plan.mjs` 统一分层）。
+- **核心工具配置**：
+  - `site.tool`：统一声明 `heroLayout`（`centered` / `split`）、`input`（`image` / `audio` / `video` / `none`、大小/时长/尺寸限制）、`modes`（支持 `fixed` 固定按次、`per_minute` 按音视频时长向上取整、`tiers` 按档位计费，及单/多文件 `outputs`）、`pricingEstimate` 与前后对比样例 `samples`（内置 `ImageCompare` 滑块、`AudioCompare` 无缝 A/B 与多轨混播、`VideoCompare`）。
+  - `site.features`：按站点开关 `consentCheckbox`、`phoneUpload`、`holidaySnow`。
+  - `src/tool/provider.ts`：子站专属 AI 推理适配器扩展点，在 `wrangler.jsonc` 设 `VIDEO_PROVIDER=tool` 即可接入 Replicate / fal / 自建 GPU 服务，无需修改公共服务端代码。
+  - `migrations/0024_tool_outputs.sql`：通过 `outputs_json` + `GET /api/generations/:id/outputs/:key` 原生支持多轨音频/多文件输出、HTTP Range 拖动播放和到期自动清理。
 
 https://github.com/user-attachments/assets/895aab94-d0c9-474e-8d90-61a6c551e536
 
@@ -60,52 +75,83 @@ npm run dev -- --host 127.0.0.1      # http://127.0.0.1:3000
 - Windows：用 `--host 127.0.0.1` 启动，否则 Playwright 等工具连 `localhost` 可能解析到 IPv6 连不上。`npm install` 前先停掉 dev server，否则 `.wrangler` / miniflare 文件被占用会报 `EBUSY`。
 - `src/server.ts` 里的 `drainUnreadBody` 只在 dev 生效：当前 miniflare 5 beta 在 Worker 不读完请求体就返回时，会让同一连接上的下一个请求 500 `fetch failed`。升级 `@cloudflare/vite-plugin` 后可以去掉它，再用 `npm run test:e2e` 验证 CSRF 用例。
 
-## 上新词流程
+## 开站流程（新建图片 / 音频 / 视频工具站）
 
-每个热词站是一个独立仓库，把本模板设为 `upstream`。支付、安全和框架的修复在模板里改一次，各站点合并即可。
+每个工具站是一个独立仓库，把本母模板设为 `upstream`。支付、积分、安全和框架的修复在母模板里改一次，各子站合并即可；站点自己的配置、文案、素材和专属模型适配器全部隔离在站点层，合并零冲突。
 
-用 Claude Code 时，建好站点仓库（第 1 步）后可以直接说“上新词：Moon Hop，TikTok 上的月球跳舞”。仓库自带的 `new-hot-site` skill（`.claude/skills/new-hot-site/`）会完成第 2–4 步和第 7 步的本地部分：整理站点简介、跑脚手架、改定价、重写两种语言的文案、生成占位素材，再跑 typecheck、test、build、seo:check 和离线 doctor。它只改站点差异文件，不提交、不部署。缺的信息（正式域名、授权素材等）写成 `TODO(site): …` 注释，`npm run doctor` 会列出来，正式站（`APP_ENV=production`）还有没填的就拦下部署。
-
-1. **建站点仓库**：
+1. **建站点仓库（保留共同历史，便于后续同步母模板）**：
    ```bash
-   git clone https://github.com/qianshuixia/shrimpreel.git moonhop && cd moonhop
+   git clone <你的母模板仓库地址> denoisa && cd denoisa
    git remote rename origin upstream
-   git remote add origin git@github.com:<owner>/moonhop.git
+   git remote add origin git@github.com:<owner>/denoisa.git
    ```
-   不要用 GitHub 的 “Use this template”：它生成的仓库和模板没有共同历史，之后无法 `git merge upstream/main`。公开仓库的 fork 不能设为私有，站点仓库一般也不用 fork。
-2. **跑脚手架**：
-   ```bash
-   node scripts/new-site.mjs --keyword "Moon Hop" --domain moonhop.ai --keywords "AI dance video,Moon Hop filter"          # 预览
-   node scripts/new-site.mjs --keyword "Moon Hop" --domain moonhop.ai --keywords "AI dance video,Moon Hop filter" --write  # 写入
-   ```
-   脚本一次改好以下内容，并列出剩下必须人工完成的清单：
-   - `site.ts`：关键词、品牌、域名、邮箱、默认风格的 `id`（`styles[0].id`）、文章 slug、长尾词、发布/更新日期；同时清空旧站的站长验证、IndexNow key 和统计 ID。
-   - `wrangler.jsonc`：资源名和 ratelimit `namespace_id`，D1/KV id 重置为占位值。
-   - `package.json`：`name`。
-   - 删除 `wrangler.staging.jsonc`（模板自身的预发配置）。
+   不要用 GitHub 的 “Use this template”：它生成的仓库和母模板没有共同历史，之后无法 `git merge upstream/main`。公开仓库的 fork 不能设为私有，子站仓库一般也不用 fork。
 
-   积分包价格（`packages`）、订阅开关和套餐（`subscriptionsEnabled`、`plans`，开关设为 `false` 只卖积分包）、`durations`、`video.falModel` 按需在 `src/config/site.ts` 手改。套餐可加 `anchorPriceCents` 显示划线原价和折扣，只能填这个套餐真实卖过的价格（欧盟按降价前 30 天内最低价算），新站一般不填。价格页每个包显示“可做 N 条 X 秒或 M 条 Y 秒视频”（买得起的最长和最短时长），包数是 2 或 4 时网格按包数排列。可以加一个正好够最短时长的单条包（如 6 积分 $4.99）给只想做一条的人；余额不足时生成器的主按钮直接下单够用的最便宜的包，不用先跳价格页。
-3. **改文案**：`src/content/en.ts`、`src/content/zh.ts`。文案通过 `{keyword}` 等变量套用。每个词至少要重写 hero、whatIs、ideas、FAQ 和两篇文章，首页正文要自然覆盖长尾词。首页的痛点（`problem`）和对比（`withWithout`）区块按新趋势改，写不出真实内容就设为 `null`，不渲染。规格表（`specs`）一行一个事实（上传要求、时长、格式、价格等），AI 回答常照搬这类规格，值要和 `site` 配置一致。整站只换关键词会被 Google 判为 [scaled content abuse](https://developers.google.com/search/docs/essentials/spam-policies#scaled-content)。
-   - **文章**：在 `site.ts` 的 `articles` 加一项（`key`、`slug`、发布和更新日期，可选 `related`），再在每种语言的 `articles` 里补同名 key，缺了 typecheck 会报错。可选的 `cover` 是 `public/` 下 1200×630 的封面，显示在 `/guides` 卡片和文章顶部，并用作该文章的 `og:image` 和 Article 结构化数据的 `image`；不填就没有卡片图，分享图用 `public/og.png`。封面用 `node scripts/article-cover.mjs public/guides/<slug>.jpg --tag Guide --title "短标题" public/demo/original.mp4@1 public/demo/ai1.mp4@2` 从站点自己的视频截帧（也可以用图片）生成，带标题、分类标签和品牌名；`--layout` 可选 `row`、`before-after`（照片 → 成片）、`vs`、`hero`、`grid`、`full`（一张横图铺满）。选项见脚本开头；用 Playwright 的 Chromium 渲染，截视频帧需要 ffmpeg。文章页地址是 `/<slug>`，自动进入 `/guides` 列表、sitemap 和其它文章的“相关文章”。可选的 `style`（填 `styles[].id`）会在导语后显示该风格的原片和 AI 样片，文末按钮跳到 `/?style=<id>#create` 并预选风格，id 不存在就忽略。再加上 `landing: true`，文章就成了该风格的落地页：顶部是预选该风格的生成器和样片，下面依次是正文、三步流程、FAQ 和其他风格入口（有落地页的链到落地页）；三步流程和文末按钮都留在本页（`#create`），面包屑只有首页 → 本页，访客登录后回到本页，首页“Made with”里的风格名也链到这里（单风格站也显示）。三步流程默认用首页的，文章 content 里写了 `steps`（`[{ title, body }]`）就用文章的；首页的三步按单人照和全站 `durations` 写，所以双人风格、或者有自己 `durations` 的风格，落地页每种语言都要写 `steps`（单测会查）。三步写的是本页风格；访客在生成器里换了风格，以上传槽和时长卡片显示的要求为准。落地页不显示 `cover` 封面图，封面仍用作分享图、`Article.image` 和指南列表卡片的配图。可选的 `faq`（各语言 content 里该文章的 `[{ q, a }]`）会在正文后渲染折叠问答并输出 FAQPage 结构化数据。段落还可以带可选的 `table`（`{ head, rows }`），渲染在该段文字之后，第一列作行标题，适合对比表和规格表。`trend`、`howTo` 两篇被首页直接链接，不要删。建议每站至少一篇 1,200 词以上的支柱页，加 4–6 篇长尾页（教程、灵感、排错、对比）。
-     文章区块可选填 `media`：图片包含 `type`、`src`、`alt`、`caption`、`width`、`height`，视频额外填写 `poster`。可选的 `seoTitle` 缩短搜索标题但不改变 H1。原生控件不自动播放，视频按需加载；素材署名和实测限制写在文章里。
-   - 文案按语言拆包，浏览器只下载当前语言（含法律页全文）。组件里照常用 `getContent(locale)`；只有在根路由之外、渲染之前要用文案时，才需要先 `await loadContent(locale)`。
-   - 加一种语言：在 `site.ts` 的 `LOCALES` 和 `LOCALE_META` 里登记，新建 `src/content/<locale>.ts`（类型与 `en.ts` 一致），再在 `src/lib/i18n.ts` 的 `loaders` 里加一行动态 import。
-4. **换素材**：
-   - `seed/templates/<风格 id>-<秒数>s.mp4`：生成用的源视频，每种风格的每个时长档位一段（`site.styles[].sources`），部署后上传到 R2 的 `templates/`。换装风格（同一段舞换一套服装和场景）可以直接用另一个风格的源视频文件，只换 `scene.frame` 首帧；共用源视频的风格都要有自己的、互不相同的首帧（单测会查），否则出的片子一样。
-   - `seed/templates/<风格 id>-<秒数>s.m4a`（可选）：背景音乐，每种风格的每个时长档位一段 AAC（`site.styles[].music`，键 = `durations[].id`，默认 `null`）。配了之后，成片存进 R2 后服务端用纯 JS（`mediabunny`，视频流逐包拷贝、不重编码）把成片原有音轨换成这段音乐，发生在审核和 XMP 标记之前。每段时长应等于档位且结尾自带淡出，超出视频时长的音频会被丢掉。和源视频一样上传，`--content-type audio/mp4`。任何一步失败（R2 里缺文件、成片超过 48 MB、MP4 读不了）都保持服务商出的原样，任务照常成功。音乐必须拥有商用授权（例如自己生成、条款允许商用的 AI 音乐），不能用别人的歌。站点文案若写着视频无声，要同步改。
-   - `public/demo/*`：首页展示视频和海报。必须是自有或已获授权的素材，在 `site.styles[].examples.*.credit` 写明来源。
-   - `public/og.png`、`public/favicon.svg`。
-   - **多种舞蹈风格**（可选）：在 `site.styles` 里加项。每项有 `id`（写入 `generations.template_id`，发布后不要改）、`sources`（每个 `durations[].id` 一个文件）、`prompt`（`null` = 用 `video.yir.prompt` / `video.nanoapi.prompt`）、`scene`（yir 两步走的 `{ frame, prompt }`，`null` = 单步）和 `examples`（`original`、`aiVersions`、`madeWith`）。每项还可选：`photos: 2`（双人风格：第 1 张照片是源视频左边的人，第 2 张是右边的人，生成器显示两个上传区）、`provider`（`'fal' | 'yir' | 'nanoapi'`，这个风格固定走某个服务商，覆盖 `VIDEO_PROVIDER`，对应密钥也要配）和 `durations`（`[{ id, seconds, credits, isFull? }]`，这个风格自己的时长档位，替换 `site.durations`；id 全站不能重复，`sources`、`music` 的键用它们）。`photos: 2` 需要支持多图的服务商，目前只有 `nanoapi`，fal、yir 收到两张会让任务失败。第一项是默认风格（请求不带 `styleId` 时用它）。想主推另一个风格（比如新出的趋势风格）时把它的 id 写进 `site.featuredStyleId`：首页 hero 标签和生成器默认选中它，并排在最前面。同时在 `en.ts`、`zh.ts` 补 `styles['<id>'] = { name, tagline }`。只有一种风格时界面没有风格选择；多于一种时生成器出现选择（`/?style=<id>` 预选），首页 hero 出现风格标签，“Made with”每种风格一行。
-   - **多人位置**（可选，只有 `VIDEO_PROVIDER=haomao` 支持）：风格配 `seats: [{ id, target }, …]`，第一项是必填的主角，其余可选，每个位置一张照片，价格不变。`target` 用英文描述源视频里要被替换的那个人（外貌、服装、位置），prompt 按用户实际填了的位置拼成“Replace <target> in video 1 with the person in image N”，主角是 image 1，可选位置按顺序接在后面，没填的位置保留源视频里的人；此时风格的 `prompt` 不再使用。在 `en.ts`、`zh.ts` 的 `styles['<id>']` 里补 `seats: { <seat id>: { name, hint } }` 和可选的 `seatsNote`。主角照片仍存在 `generations.upload_id`，可选位置存在 `generation_seats`（迁移 0016）；照片清理、举报下架（同一条成片的所有照片一起下架、拉黑）和数据导出都覆盖可选位置。生成器显示一个主角大格加若干可选格；接口拒绝未知位置（`invalid_seat`）、同一张照片用在两个位置（`duplicate_photo`，按 sha256）和不支持多图的服务商（`seats_unsupported`）。源视频里最好不要有真实人物：先用 Seedance 把源视频里的人都换成虚构的人做一条“干净底片”，再拿它当源视频。
-   - `node scripts/generate-placeholder-media.mjs`（需要 ffmpeg）按 `site.styles[].sources` 的文件名和品牌名重新生成原创占位素材。之后删掉 `seed/templates/` 里旧风格的文件。
-5. **改 `wrangler.jsonc` 的 `vars`**：`SITE_URL`、`APP_ENV=production`、`PAYMENT_PROVIDER`、`VIDEO_PROVIDER`、`MODERATION_PROVIDER`、`TURNSTILE_SITE_KEY`、`ADMIN_EMAILS`、`EMAIL_FROM`、`*_PRODUCTS`、`GOOGLE_CLIENT_ID`；创建资源后把 D1/KV id 写回（见下文）。
-6. **在支付商后台建商品**：每个积分包一个一次性商品、每个订阅套餐一个订阅商品，product id 写进 `WAFFO_PRODUCTS`、`DODO_PRODUCTS` 或 `STRIPE_PRODUCTS`（Stripe 填 Price ID `price_...`），例如 `{"starter":"prod_xxx","party":"prod_yyy","squad":"prod_zzz","monthly":"prod_aaa","yearly":"prod_bbb"}`。Waffo 卖订阅还要配 `WAFFO_STORE_ID`，客户门户要用；关掉订阅开关时 setup 脚本不建套餐商品。Waffo 可用 `node scripts/waffo-setup.mjs --store STO_xxx --apply` 批量创建，Dodo 可用 `node scripts/dodo-setup.mjs --apply --write-dev-vars`（加 `--webhook <url>` 同时建 webhook 并把签名密钥写进 `.dev.vars`；几个站共用一个 Dodo business 时加 `--brand <brand_id>`，商品建在这个站的品牌下，结账页显示这个站的名字和 Logo），Stripe 可用 `node scripts/stripe-setup.mjs --apply --write-dev-vars`（`--webhook` 用法相同）。页面价格只用于展示，实际收费以支付商后台为准，两边要一致。
-7. **本地验证**：`npm run typecheck && npm test && npm run test:e2e && npm run seo:check`，然后部署（`npm run deploy` 会先跑部署前体检，见下文）。
-8. **上线后**：
-   - 运行 `npm run seo:check -- --base https://<domain> --production`。
-   - 在 Search Console 和 Bing Webmaster 验证站点，提交 `https://<domain>/sitemap.xml`。
-   - 配置了 `site.seo.indexNowKey` 时，运行 `npm run seo:indexnow -- --submit`。
-   - 用 Claude Code 时，`launch-audit` skill 会一次跑完这些检查和其余上线清单（见“部署到 Cloudflare”）。
+2. **跑多模态脚手架**（`--modality` 可选 `image`、`audio`、`video`，默认 `image`）：
+   ```bash
+   # 先预览会改动哪些字段（不写文件）
+   node scripts/new-site.mjs --keyword "Denoisa" --domain denoisa.com --modality audio
+
+   # 确认无误后写入
+   node scripts/new-site.mjs --keyword "Denoisa" --domain denoisa.com --modality audio --write
+   ```
+   脚本一次改好以下内容，并打印按模态定制的人工清单：
+   - `src/config/site.ts`：关键词、品牌、Logo、域名、邮箱、`tool.heroLayout`（图片/音频为 `centered`，视频为 `split`）、`tool.outputKind`、`tool.input.kind`、`tool.pricingEstimate.unit`、`features.consentCheckbox`、`features.phoneUpload`、文章 slug、长尾词、发布/更新日期；同时清空旧站的站长验证、IndexNow key 和统计 ID。
+   - `wrangler.jsonc`：Worker 与 D1/R2/Queue 资源名前缀、唯一 `ratelimits[].namespace_id`、`EMAIL_FROM`，并把 D1/KV id 重置为占位值。
+   - `package.json`：`name`；并删除母模板自用的 `wrangler.staging.jsonc`。
+
+3. **细调站点配置（`src/config/site.ts`）**：
+   - **输入规格（`site.tool.input`）**：
+     - 图片站：`contentTypes: ['image/jpeg', 'image/png', 'image/webp']`，`maxBytes: 10MB`，按需设 `imageConstraints`。
+     - 音频站（如 `denoisa`、`separate-vocals`）：`contentTypes: ['audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/flac', 'audio/ogg']`，`maxBytes: 50MB`，设置 `maxDurationSeconds`（如 1800 秒），`imageConstraints: null`。
+   - **处理模式与计费（`site.tool.modes`）**：
+     - `fixed`：按次固定扣分（适合图片去背景、2x/4x 放大）。
+     - `per_minute`：按上传音视频时长向上取整按分钟扣分（适合降噪、人声分离，可设 `minCredits` 最低消费）。
+     - `tiers`：按档位扣分（适合分辨率/时长多档选择）。
+     - `outputs`：单输出写 1 项（如降噪后的 WAV），多轨/多文件写多项（如 `separate-vocals` 写 `vocals` + `instrumental` 或 4 轨），前后端和个人中心会自动渲染多轨试听与分轨下载。
+   - **定价与展示**：按需改 `packages`（可填真实历史原价 `anchorPriceCents`）、`subscriptionsEnabled` / `plans`、`tool.pricingEstimate`（价格卡“约可处理 N 张图 / N 分钟音频”折算）和 `theme`（`clean` / `classic` / `acid` / `holiday`）。
+   - **能力开关（`site.features`）**：按站点决定 `consentCheckbox`（真人肖像授权勾选）、`phoneUpload`（桌面扫码手机传图）、`holidaySnow`。
+
+4. **重写双语文案（`src/content/en.ts`、`src/content/zh.ts`）**：
+   - 补齐或修改 `tool.modes`（每个模式的名称与简介）、`tool.samples`（每个对比样例的标题、说明与多轨名称 `tracks`）。
+   - 重写 `hero`、`madeWith`、`howTo`、`whatIs`、`specs`、`features`、`ideas`（Use Cases）、`faq` 和两篇核心文章（`articles.trend`、`articles.howTo`），确保首页正文自然覆盖 `site.seo.secondaryKeywords`。`problem`、`withWithout`、`specs` 设为 `null` 即不渲染。
+   - 整站只换关键词容易被 Google 判为 [scaled content abuse](https://developers.google.com/search/docs/essentials/spam-policies#scaled-content)；建议每站至少 1 篇 1,200 词以上支柱指南 + 4–6 篇长尾教程/对比页。
+   - **文章与功能落地页**：在 `site.articles` 加项并在各语言 `articles` 补同名 key（缺了 typecheck 报错）；支持 `cover`（1200×630）、段落 `media` / `table`、文章级 `faq`（输出 FAQPage JSON-LD），以及 `landing: true` 嵌入工作台做长尾词功能落地页。
+
+5. **替换展示与试玩素材（`public/`）**：
+   - 替换 `public/demo/*` 为自有或已授权的前后对比素材，并更新 `site.tool.samples`：
+     - 图片站（`kind: 'image'`）：填 `before` / `after` 图，去背景站加 `checkerboard: true`；填 `tryFile` 可让访客在工作台一键装填并走真实队列试跑。
+     - 音频站（`kind: 'audio'`）：填 `before.src`（原声）和 `after[]`（单轨降噪或双轨/四轨分轨），首页自动渲染无卡顿 A/B 切换 / 多轨静音混播器；填 `tryFile` 支持一键试跑。
+     - 视频站（`kind: 'video'`）：填 `before` / `after` 视频与海报，并把各时长源视频放入 `seed/templates/` 上传至 R2 `templates/`。
+   - 替换 `public/og.png`（1200×630）与 `public/favicon.svg`。
+
+6. **接入真实 AI 推理服务（`src/tool/provider.ts`）**：
+   - 本地开发默认 `VIDEO_PROVIDER=mock`，按 `site.tool.outputKind` 自动产出对应格式的模拟结果，先不花钱把全站交互和支付跑通。
+   - 接真实模型时，在站点层的 `src/tool/provider.ts` 实现 `createToolProvider(env)`（支持对接 Replicate、fal.ai 图片/音频模型或自建 GPU 容器，完成后返回单/多文件 `outputs[]`），在 `wrangler.jsonc` 把 `VIDEO_PROVIDER` 设为 `"tool"`（音频/图片站按需设 `MODERATION_PROVIDER="none"` 或 `"openai"`）。
+   - 视频站也可以直接选用内置的 `fal`、`yir`、`nanoapi` 或 `haomao`。
+   - 所需密钥（如 `REPLICATE_API_TOKEN`、`TOOL_API_KEY`、`FAL_KEY` 等）写入本地 `.dev.vars`，生产用 `wrangler secret put` 或 `scripts/sync-secrets.mjs` 写入。
+
+7. **创建 Cloudflare 资源并配置支付商品**：
+   - 创建 D1、R2、KV、Queues（含死信队列）并配置 R2 生命周期，把生成的 `database_id`、`KV id` 和生产 `vars`（`APP_ENV=production`、`SITE_URL`、`PAYMENT_PROVIDER`、`VIDEO_PROVIDER`、`MODERATION_PROVIDER`、`TURNSTILE_SITE_KEY`、`ADMIN_EMAILS`、`EMAIL_FROM`、`GOOGLE_CLIENT_ID`）写回 `wrangler.jsonc`（详细命令见下文“部署到 Cloudflare”）。
+   - 在支付商后台建积分包与订阅商品，把商品 ID 填进 `WAFFO_PRODUCTS`、`DODO_PRODUCTS` 或 `STRIPE_PRODUCTS`：
+     - Waffo：`node scripts/waffo-setup.mjs --store STO_xxx --apply`（卖订阅需配 `WAFFO_STORE_ID`），webhook 指向 `https://<domain>/api/webhooks/waffo`。
+     - Dodo：`node scripts/dodo-setup.mjs --apply --write-dev-vars --webhook https://<domain>/api/webhooks/dodo`（多站共用账号加 `--brand <brand_id>`）。
+     - Stripe：`node scripts/stripe-setup.mjs --apply --write-dev-vars --webhook https://<domain>/api/webhooks/stripe`。
+
+8. **本地验证与部署上线**：
+   ```bash
+   npm run seed:local                                # 应用本地 D1 迁移（含 0024_tool_outputs.sql）
+   npm run typecheck && npm test && npm run build    # 类型检查、全量单测与构建
+   npm run seo:check                                 # 另开终端跑 dev server 后检查全站 SSR SEO
+   npm run db:migrate:remote                         # 首次部署或新增迁移时应用远端 D1 迁移
+   npm run deploy                                    # 自动先跑 npm run doctor 体检，通过后再部署
+   ```
+   自定义域名绑定可用后，在 `wrangler.jsonc` 设 `"workers_dev": false` 与 `"preview_urls": false`。
+
+9. **上线后巡检与收录**：
+   - 跑线上只读巡检：`SMOKE_BASE_URL=https://<domain> npm run test:smoke`
+   - 跑线上 SEO 检查：`npm run seo:check -- --base https://<domain> --production`
+   - 在 Google Search Console 和 Bing Webmaster 验证站点并提交 `https://<domain>/sitemap.xml`；配了 `site.seo.indexNowKey` 时运行 `npm run seo:indexnow -- --submit`。
 
 ### 合并模板更新
 
@@ -124,7 +170,7 @@ npm run db:migrate:remote   # 模板新增了 migrations/ 时，部署前先应�
 - 同步计划用模板最新版的 `scripts/sync-plan.mjs`，列出：同步基线、模板的新提交、按层归类的改动（共用代码 / 站点层 / 站点已删除 / 依赖锁）、两边都改过的文件、站点改过的共用文件、新 migration、新增的 vars 和密钥。`--json` 输出机器可读结果。
 - 基线是 `git merge-base HEAD upstream/main`，只能用 `git merge` 同步。squash、rebase 或 cherry-pick 模板提交会让基线停在原地，下次计划会重复列出已合过的提交。
 - 合并提交信息末尾加一行 `Template-sync: <模板 commit sha>`（计划最后会打印），`git log --grep "Template-sync:"` 可以查历次同步。
-- 站点差异只放在 `src/config/site.ts`、`src/content/*`、`public/*`、`seed/`、`wrangler.jsonc` 和 `package.json` 的 `name`。其它文件和模板保持一致：共用代码的 bug 在模板里修，再合并到各站，不要只改一个站。
+- 站点差异只放在 `src/config/site.ts`、`src/content/*`、`src/tool/*`、`public/*`、`seed/`、`wrangler.jsonc` 和 `package.json` 的 `name`。其它文件和模板保持一致：共用代码的 bug 在模板里修，再合并到各站，不要只改一个站。
 - 这些文件冲突时，保留站点自己的值，同时接受模板新增的键；文案缺键时 typecheck 会报错。
 - 模板改了 `wrangler.staging.jsonc` 时，站点里会出现“修改/删除”冲突，用 `git rm wrangler.staging.jsonc` 解决。
 

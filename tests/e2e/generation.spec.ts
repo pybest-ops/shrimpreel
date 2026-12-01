@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { DISPLAY_STYLES, STYLES, defaultStyle, featuredStyle, formatPrice, site, styleDurations, stylePhotoCount } from '#/config/site'
+import { DISPLAY_STYLES, STYLES, TOOL_MODES, TOOL_SAMPLES, calculateModeCredits, defaultStyle, defaultToolMode, featuredStyle, formatPrice, site, styleDurations, stylePhotoCount } from '#/config/site'
 import { LONGEST, ORIGIN, PHOTO, SHORTEST, buyPackage, credits, devLogin, json, ledger, pkg, post, uniqueEmail, uploadPhoto } from './helpers'
 
 type Generation = { id: string; status: string; videoUrl: string | null; templateId: string }
@@ -291,5 +291,41 @@ test.describe('双人风格', () => {
     )
     expect(res.error).toBe('invalid_upload')
     expect(await credits(page.request)).toBe(STARTER - cost)
+  })
+})
+
+const TRY_SAMPLE = TOOL_SAMPLES.find((s) => Boolean(s.tryFile))
+
+test.describe('工具站首页与内置示例试跑', () => {
+  test.skip(!TRY_SAMPLE, '站点没有配置内置试玩示例（tool.samples[].tryFile）')
+
+  test('点击内置示例装入工作台并走真实上传与队列生成，首页渲染前后对比组件', async ({ page }) => {
+    const sample = TRY_SAMPLE!
+    await devLogin(page.request, uniqueEmail('sample-try'))
+    await buyPackage(page.request, 'starter')
+
+    await page.goto('/')
+    await expect(page.getByTestId('generate')).toBeVisible()
+    // 首页展示前后对比组件（图片滑块 / 音频对比 / 视频对比）
+    await expect(page.getByTestId(`showcase-${sample.id}`)).toBeVisible()
+    if (sample.kind === 'image') {
+      await expect(page.getByTestId(`showcase-${sample.id}`).getByTestId('image-compare')).toBeVisible()
+    }
+
+    // 点工作台内置示例按钮：拉取真实示例文件并走完整的上传 → 队列 → 生成链路
+    const isToolMode = site.tool.outputKind !== 'video'
+    const expectedCost = isToolMode ? calculateModeCredits(defaultToolMode)!.credits : SHORT
+    await page.getByTestId(`try-sample-${sample.id}`).click()
+    if (isToolMode) {
+      if (TOOL_MODES.length > 1) await page.getByTestId(`mode-${defaultToolMode.id}`).click()
+    } else {
+      await page.getByTestId(`duration-${SHORTEST.id}`).click()
+    }
+    if (site.features.consentCheckbox) await page.getByTestId('consent').check()
+    await expect(page.getByTestId('generate')).toBeEnabled()
+    await page.getByTestId('generate').click()
+    await expect(page.getByTestId('generation-status')).toHaveAttribute('data-status', 'succeeded', { timeout: 60_000 })
+    await expect(page.getByTestId('generation-output')).toBeVisible()
+    expect(await credits(page.request)).toBe(STARTER - expectedCost)
   })
 })

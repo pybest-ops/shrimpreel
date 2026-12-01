@@ -1,20 +1,28 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Download, Share2, Trash2 } from 'lucide-react'
+import { Download, Music2, Share2, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { AiBadge, ErrorText, Spinner, StatusPill, formatDate } from '#/components/ui'
 import { site } from '#/config/site'
-import { api, errorCode, isActiveGeneration, type Generation } from '#/lib/api'
+import { api, errorCode, isActiveGeneration, type Generation, type GenerationOutput } from '#/lib/api'
 import { useContent, useLocale, useLocalePath } from '#/lib/i18n'
 import { captureSharePoster } from '#/lib/share-poster'
 import { useSession } from '#/lib/session'
 
 export const Route = createFileRoute('/{-$locale}/dashboard/')({
-  component: VideosPage,
+  component: FilesPage,
 })
 
 const TONES = { queued: 'muted', processing: 'warn', succeeded: 'ok', failed: 'bad', expired: 'muted', removed: 'bad' } as const
 
-function VideosPage() {
+function resolvedOutputs(g: Generation): GenerationOutput[] {
+  if (g.outputs?.length) return g.outputs
+  if (g.status === 'succeeded' && g.videoUrl) {
+    return [{ key: 'result', label: 'result', kind: 'video', contentType: 'video/mp4', url: g.videoUrl }]
+  }
+  return []
+}
+
+function FilesPage() {
   const c = useContent()
   const d = c.dashboard
   const locale = useLocale()
@@ -66,7 +74,7 @@ function VideosPage() {
     setItems((list) => list?.map((g) => (g.id === id ? { ...g, shareId } : g)) ?? null)
   }
 
-  // 分享：先在浏览器里截一帧做链接预览图（失败就不带，分享页用站点默认图），再生成公开链接
+  // 视频公开分享：先在浏览器里截一帧做链接预览图（失败就不带，分享页用站点默认图），再生成公开链接
   async function share(g: Generation) {
     if (!g.videoUrl || !confirm(d.confirmShare)) return
     setSharing(g.id)
@@ -99,7 +107,6 @@ function VideosPage() {
       await navigator.clipboard.writeText(url)
       setCopied(id)
     } catch {
-      // 剪贴板不可用（非 https、权限被拒）时让用户手动复制
       prompt(d.copyPrompt, url)
     }
   }
@@ -107,88 +114,144 @@ function VideosPage() {
   if (!items) return error ? <ErrorText code={error} /> : <Spinner className="size-5" />
   if (!items.length) return <p className="text-muted">{d.empty}</p>
 
+  const isVideoGrid = site.tool.outputKind === 'video'
+
   return (
     <div className="space-y-4">
       <ErrorText code={error} />
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4" data-testid="video-list">
-        {items.map((g) => (
-          <div
-            key={g.id}
-            className="card overflow-hidden"
-            data-testid="video-item"
-            data-status={g.status}
-            data-media={g.removed ? 'removed' : g.expired ? 'expired' : g.videoUrl ? 'available' : 'none'}
-          >
-            <div className="relative grid aspect-[9/16] place-items-center bg-bg-soft">
-              {g.status === 'succeeded' && g.videoUrl ? (
-                <>
-                  <AiBadge />
-                  <video src={g.videoUrl} controls playsInline preload="metadata" className="size-full bg-black object-contain" />
-                </>
-              ) : isActiveGeneration(g) ? (
-                <Spinner className="size-6 text-muted" />
-              ) : g.removed || g.expired ? (
-                <span className="px-4 text-center text-sm text-muted">{g.removed ? d.removed : d.expired}</span>
-              ) : (
-                <span className="px-4 text-center text-sm text-muted">{g.refunded ? d.refundedNote : d.status.failed}</span>
-              )}
-            </div>
-            <div className="space-y-2 p-4">
-              <div className="flex items-center justify-between gap-2">
-                {(() => {
-                  // 成片被下架或过期后，任务状态仍是 succeeded，标签按媒体状态显示
-                  const shown = g.removed ? 'removed' : g.expired ? 'expired' : g.status
-                  return <StatusPill tone={TONES[shown]}>{d.status[shown] ?? shown}</StatusPill>
-                })()}
-                <span className="text-xs text-muted">
-                  {d.seconds(g.durationSeconds)} · {c.nav.credits(g.creditsCost)}
-                </span>
-              </div>
-              <p className="text-xs text-muted">{formatDate(g.createdAt, locale)}</p>
-              {g.expiresAt ? <p className="text-xs text-muted">{d.expiresOn(formatDate(g.expiresAt, locale))}</p> : null}
-              {g.status === 'failed' && g.refunded ? <p className="text-xs text-emerald-700 dark:text-emerald-400">{d.refundedNote}</p> : null}
-              {!isActiveGeneration(g) ? (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {g.videoUrl ? (
-                    <a href={`${g.videoUrl}?download=1`} className="btn-ghost px-3 py-1.5 text-xs" download>
-                      <Download className="size-3.5" /> {d.download}
-                    </a>
-                  ) : null}
-                  {g.videoUrl && site.share.enabled && !g.shareId ? (
-                    <button
-                      type="button"
-                      className="btn-ghost px-3 py-1.5 text-xs"
-                      onClick={() => share(g)}
-                      disabled={sharing === g.id}
-                      data-testid="share-button"
-                    >
-                      {sharing === g.id ? <Spinner className="size-3.5" /> : <Share2 className="size-3.5" />} {d.share}
-                    </button>
-                  ) : null}
-                  <button type="button" className="btn-ghost px-3 py-1.5 text-xs" onClick={() => remove(g.id)}>
-                    <Trash2 className="size-3.5" /> {d.delete}
-                  </button>
-                </div>
-              ) : null}
-              {g.videoUrl && g.shareId ? (
-                <div className="space-y-1.5 rounded-lg bg-bg-soft p-2.5 text-xs" data-testid="share-controls">
-                  <p className="text-muted">{d.sharedNote}</p>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1">
-                    <a href={lp(`/v/${g.shareId}`)} target="_blank" rel="noopener" className="underline underline-offset-2" data-testid="share-link">
-                      {d.openSharePage}
-                    </a>
-                    <button type="button" className="underline underline-offset-2" onClick={() => copyLink(g.shareId!, g.id)}>
-                      {copied === g.id ? d.linkCopied : d.copyLink}
-                    </button>
-                    <button type="button" className="underline underline-offset-2" onClick={() => unshare(g)} data-testid="stop-sharing">
-                      {d.stopSharing}
-                    </button>
+      <div
+        className={`grid gap-5 ${isVideoGrid ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2 lg:grid-cols-3'}`}
+        data-testid="video-list"
+      >
+        {items.map((g) => {
+          const outputs = resolvedOutputs(g)
+          const primary = outputs[0] ?? null
+          const isVideo = primary?.kind === 'video'
+          const isImage = primary?.kind === 'image'
+          const isAudio = primary?.kind === 'audio'
+          const modeLabel =
+            (g.modeId ? c.tool.modes[g.modeId as keyof typeof c.tool.modes]?.name : null) ??
+            (g.durationSeconds > 0 ? d.seconds(g.durationSeconds) : null)
+
+          return (
+            <div
+              key={g.id}
+              className="card flex flex-col overflow-hidden"
+              data-testid="video-item"
+              data-status={g.status}
+              data-media={g.removed ? 'removed' : g.expired ? 'expired' : primary ? 'available' : 'none'}
+            >
+              {/* 预览区：按实际输出模态自动适配图片 / 音频（含多轨）/ 视频 */}
+              {isAudio ? (
+                <div className="relative space-y-2.5 bg-bg-soft p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                      <Music2 className="size-4 text-accent" aria-hidden />
+                      <span className="truncate">{g.fileName ?? modeLabel ?? g.id}</span>
+                    </span>
+                    <AiBadge />
+                  </div>
+                  <div className="space-y-2">
+                    {outputs.map((out) => (
+                      <div key={out.key} className="space-y-1">
+                        {outputs.length > 1 ? <p className="text-xs font-medium text-muted">{out.label}</p> : null}
+                        <audio src={out.url} controls preload="metadata" className="h-9 w-full" data-testid={`output-audio-${out.key}`} />
+                      </div>
+                    ))}
                   </div>
                 </div>
-              ) : null}
+              ) : (
+                <div className={`relative grid place-items-center bg-bg-soft ${isVideo ? 'aspect-[9/16]' : 'aspect-[4/3]'}`}>
+                  {g.status === 'succeeded' && isImage && primary ? (
+                    <>
+                      <AiBadge />
+                      <img
+                        src={primary.url}
+                        alt={g.fileName ?? modeLabel ?? ''}
+                        loading="lazy"
+                        className="size-full object-cover"
+                        data-testid="output-image"
+                      />
+                    </>
+                  ) : g.status === 'succeeded' && isVideo && primary ? (
+                    <>
+                      <AiBadge />
+                      <video src={primary.url} controls playsInline preload="metadata" className="size-full bg-black object-contain" />
+                    </>
+                  ) : isActiveGeneration(g) ? (
+                    <Spinner className="size-6 text-muted" />
+                  ) : g.removed || g.expired ? (
+                    <span className="px-4 text-center text-sm text-muted">{g.removed ? d.removed : d.expired}</span>
+                  ) : (
+                    <span className="px-4 text-center text-sm text-muted">{g.refunded ? d.refundedNote : d.status.failed}</span>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-1 flex-col space-y-2 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  {(() => {
+                    const shown = g.removed ? 'removed' : g.expired ? 'expired' : g.status
+                    return <StatusPill tone={TONES[shown]}>{d.status[shown] ?? shown}</StatusPill>
+                  })()}
+                  <span className="text-xs text-muted">
+                    {modeLabel ? `${modeLabel} · ` : ''}
+                    {c.nav.credits(g.creditsCost)}
+                  </span>
+                </div>
+                {g.fileName && !isAudio ? <p className="truncate text-xs font-medium text-fg">{g.fileName}</p> : null}
+                <p className="text-xs text-muted">{formatDate(g.createdAt, locale)}</p>
+                {g.expiresAt ? <p className="text-xs text-muted">{d.expiresOn(formatDate(g.expiresAt, locale))}</p> : null}
+                {g.status === 'failed' && g.refunded ? <p className="text-xs text-emerald-700 dark:text-emerald-400">{d.refundedNote}</p> : null}
+                {!isActiveGeneration(g) ? (
+                  <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                    {outputs.map((out) => (
+                      <a
+                        key={out.key}
+                        href={`${out.url}?download=1`}
+                        className="btn-ghost px-3 py-1.5 text-xs"
+                        download
+                        data-testid={outputs.length === 1 ? 'output-download' : `output-download-${out.key}`}
+                      >
+                        <Download className="size-3.5" /> {outputs.length > 1 ? out.label : d.download}
+                      </a>
+                    ))}
+                    {isVideo && g.videoUrl && site.share.enabled && !g.shareId ? (
+                      <button
+                        type="button"
+                        className="btn-ghost px-3 py-1.5 text-xs"
+                        onClick={() => share(g)}
+                        disabled={sharing === g.id}
+                        data-testid="share-button"
+                      >
+                        {sharing === g.id ? <Spinner className="size-3.5" /> : <Share2 className="size-3.5" />} {d.share}
+                      </button>
+                    ) : null}
+                    <button type="button" className="btn-ghost px-3 py-1.5 text-xs" onClick={() => remove(g.id)}>
+                      <Trash2 className="size-3.5" /> {d.delete}
+                    </button>
+                  </div>
+                ) : null}
+                {isVideo && g.videoUrl && g.shareId ? (
+                  <div className="space-y-1.5 rounded-lg bg-bg-soft p-2.5 text-xs" data-testid="share-controls">
+                    <p className="text-muted">{d.sharedNote}</p>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1">
+                      <a href={lp(`/v/${g.shareId}`)} target="_blank" rel="noopener" className="underline underline-offset-2" data-testid="share-link">
+                        {d.openSharePage}
+                      </a>
+                      <button type="button" className="underline underline-offset-2" onClick={() => copyLink(g.shareId!, g.id)}>
+                        {copied === g.id ? d.linkCopied : d.copyLink}
+                      </button>
+                      <button type="button" className="underline underline-offset-2" onClick={() => unshare(g)} data-testid="stop-sharing">
+                        {d.stopSharing}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )

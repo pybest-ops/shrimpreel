@@ -9,8 +9,9 @@ import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 
 // 站点层：每个站自己的值（与 AGENTS.md“改动前”一致）。public/_headers 是共用的安全响应头，不算站点层
+// src/tool/ 放单个 AI 工具站专属的自定义工作台、参数面板或 Provider 适配器，同步母模板时保留站点版本
 const SITE_FILES = ['src/config/site.ts', 'wrangler.jsonc', 'package.json']
-const SITE_DIRS = ['src/content/', 'public/', 'seed/']
+const SITE_DIRS = ['src/content/', 'src/tool/', 'public/', 'seed/']
 const SHARED_IN_SITE_DIRS = ['public/_headers']
 // new-site 在站点里删掉的模板自用文件
 const SITE_REMOVED = ['wrangler.staging.jsonc']
