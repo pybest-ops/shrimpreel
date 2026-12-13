@@ -1,20 +1,68 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { developmentPlan, type DevelopmentPlanItem } from '../../src/content/development-plan'
 import { ORIGIN, buyPackage, clawbackCredits, credits, devLogin, json, ledger, pkg, post, uniqueEmail } from './helpers'
 
 // wrangler.jsonc 的 ADMIN_EMAILS 默认包含此邮箱
 const ADMIN_EMAIL = 'admin@example.com'
 
 test('未登录与普通用户进不了后台，后台接口同样拒绝', async ({ page }) => {
-  await page.goto('/admin')
+  await page.goto('/admin/roadmap')
   await expect(page.getByTestId('admin-denied')).toContainText('请先登录')
+  await expect(page.getByRole('link', { name: '开发计划', exact: true })).toHaveCount(0)
   expect((await page.request.get('/api/admin/stats')).status()).toBe(401)
+  expect((await page.request.get('/api/admin/roadmap')).status()).toBe(401)
 
   await devLogin(page.request, uniqueEmail('normal'))
   await page.goto('/admin/users')
   await expect(page.getByTestId('admin-denied')).toContainText('不是管理员')
   expect((await page.request.get('/api/admin/stats')).status()).toBe(403)
   expect((await post(page.request, '/api/admin/users/x/credits', { delta: 100, note: 'self' })).status()).toBe(403)
+  await page.goto('/admin/roadmap')
+  await expect(page.getByTestId('admin-denied')).toContainText('不是管理员')
+  await expect(page.getByRole('link', { name: '开发计划', exact: true })).toHaveCount(0)
+  expect((await page.request.get('/api/admin/roadmap')).status()).toBe(403)
+})
+
+test('后台开发计划：未完成优先展示，已完成默认折叠并按日期倒序', async ({ page }) => {
+  await devLogin(page.request, ADMIN_EMAIL)
+  await page.goto('/admin')
+  const responsePromise = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/admin/roadmap')
+  await page.getByRole('link', { name: '开发计划', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/roadmap$/)
+  await expect(page.getByRole('heading', { name: '开发计划' })).toBeVisible()
+
+  const response = await responsePromise
+  expect(response.status()).toBe(200)
+  expect(response.headers()['cache-control']).toBe('private, no-store')
+  const { items } = (await response.json()) as { items: DevelopmentPlanItem[] }
+  expect(items).toEqual(developmentPlan)
+  const pending = page.getByRole('region', { name: '未完成' })
+  await expect(pending.getByRole('heading', { level: 3 })).toHaveCount(items.filter((item) => item.status !== 'done').length)
+
+  const completed = page.locator('section[aria-labelledby="roadmap-pending"] + details').filter({ hasText: '已完成' })
+  await expect(completed).toHaveJSProperty('open', false)
+  await completed.locator('summary').click()
+  await expect(completed).toHaveJSProperty('open', true)
+  expect(await completed.locator('time').evaluateAll((dates) => dates.map((date) => date.getAttribute('datetime')))).toEqual(
+    items.flatMap((item) => item.status === 'done' ? [item.completedOn] : []).sort().reverse(),
+  )
+})
+
+test('后台开发计划：待办按高、中、低排序，同级保留排期', async ({ page }) => {
+  // 故意打乱优先级，验证排序与状态标签互不影响。
+  const items: DevelopmentPlanItem[] = [
+    { id: 'low', title: '稍后处理', summary: '第三档', status: 'planned', priority: 'low' },
+    { id: 'high-first', title: '优先处理 A', summary: '第一档', status: 'planned', priority: 'high' },
+    { id: 'medium', title: '接着处理', summary: '第二档', status: 'in_progress', priority: 'medium' },
+    { id: 'high-second', title: '优先处理 B', summary: '第一档', status: 'ready', priority: 'high' },
+  ]
+  await devLogin(page.request, ADMIN_EMAIL)
+  await page.route('**/api/admin/roadmap', (route) => route.fulfill({ json: { items } }))
+  await page.goto('/admin/roadmap')
+  const pending = page.getByRole('region', { name: '未完成' })
+  await expect(pending.getByRole('heading', { level: 3 })).toHaveText(['优先处理 A', '优先处理 B', '接着处理', '稍后处理'])
+  await expect(pending.getByRole('listitem')).toHaveText([/高优先级.*待开发/, /高优先级.*待上线/, /中优先级.*开发中/, /低优先级.*待开发/])
 })
 
 // 本地 Worker 读取的密钥（.dev.vars，没有时 wrangler 也不会注入）：只用于断言接口没有回传它们的值

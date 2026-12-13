@@ -12,7 +12,6 @@ import { d1Shim, migrate } from './d1-sqlite'
 
 const status = vi.fn<(requestId: string, meta: Record<string, unknown>) => Promise<VideoStatus>>()
 vi.mock('#/server/video', () => ({ getVideoProvider: vi.fn(() => ({ id: 'mock', status, costCents: () => 0 })) }))
-vi.mock('#/server/notifications', () => ({ notifyGenerationFinished: async () => {} }))
 
 describe('calculateModeCredits：固定 / 按分钟 / 按档位计费', () => {
   it('fixed 模式返回固定积分', () => {

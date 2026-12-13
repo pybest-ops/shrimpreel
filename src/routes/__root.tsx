@@ -13,6 +13,7 @@ import { installErrorReporting, reportClientError } from '#/lib/error-report'
 import { htmlLang, loadContent, localeFromPathname, useContent } from '#/lib/i18n'
 import { SessionProvider } from '#/lib/session'
 import { THEME_COLOR, THEME_DEFAULT_MODE } from '#/lib/theme'
+import cleanFont from '../assets/fonts/figtree-latin-wght.woff2?url'
 import holidayFont from '../assets/fonts/young-serif-latin.woff2?url'
 import css from '../styles.css?url'
 
@@ -67,7 +68,10 @@ export const Route = createRootRoute({
     links: [
       { rel: 'stylesheet', href: css },
       { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
-      // holiday 的标题字体是 font-display: optional，不预加载的话首次访问基本赶不上首次渲染
+      // 预加载当前主题自托管字体，避免首屏字体切换闪烁
+      ...(site.theme === 'clean'
+        ? [{ rel: 'preload', href: cleanFont, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' as const }]
+        : []),
       ...(site.theme === 'holiday'
         ? [{ rel: 'preload', href: holidayFont, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' as const }]
         : []),

@@ -263,7 +263,7 @@ export function zh(s: S): Content {
     },
     pricing: {
       eyebrow: '价格',
-      title: subs ? '按需购买积分包，或按月订阅' : '一次购买，随时使用',
+      title: subs ? `${b} 价格：按需购买积分包，或按月订阅` : `${b} 价格：一次购买，随时使用`,
       subtitle: subs ? '积分包永不过期，低频使用无压力；高频用户可选择按月/按年订阅。' : '简单透明的积分包计费，无订阅、不过期。',
       popular: '最受欢迎',
       was: '原价',

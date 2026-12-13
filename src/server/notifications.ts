@@ -3,16 +3,14 @@ import { sanitizeAttributionLabel } from './attribution'
 import { adminEmails } from './auth'
 import { postChatMessage } from './chat-notify'
 import { runEmailMaintenance, sendEmails, type OutgoingEmail } from './email'
-import { outputExpiresAt } from './retention'
-import type { GenerationRow, OrderRow, TakedownRow, UserRow } from './types'
+import type { OrderRow, TakedownRow, UserRow } from './types'
 
 // 业务事件 → 邮件。每封邮件的 dedupe_key 由事件和收件人决定，重复调用（队列重投、webhook 重放、Cron 重叠）只发一次。
 // 这里的函数都不抛错：通知失败只记日志，不影响调用方的主流程。
+// 用户侧只发登录验证码（email-login.ts）、付款收据与举报合规通知，任务处理完成或失败退积分不再发邮件。
 
 // 举报截止前多久提醒管理员
 export const REMIND_BEFORE_HOURS = 12
-// 这些失败不发“生成失败”邮件：被下架的另有 content_removed；入队失败时接口直接报错，用户当场可见
-const SILENT_FAILURES = new Set(['content_removed', 'enqueue_failed'])
 
 type Recipient = Pick<UserRow, 'id' | 'email' | 'locale'>
 
@@ -32,38 +30,6 @@ async function activeUser(env: Env, userId: string) {
 // 每个管理员一封（固定中文），key 加上收件人
 export function adminAlerts(env: Env, key: string, build: (to: string) => Omit<OutgoingEmail, 'key' | 'to'>) {
   return adminEmails(env).map((to) => ({ ...build(to), key: `${key}:${to}`, to, locale: 'zh' }) as OutgoingEmail)
-}
-
-export function notifyGenerationFinished(env: Env, generationId: string) {
-  return safely('generation', async () => {
-    const generation = await env.DB.prepare('SELECT * FROM generations WHERE id = ?').bind(generationId).first<GenerationRow>()
-    if (!generation) return
-    const user = await activeUser(env, generation.user_id)
-    if (!user) return
-    if (generation.status === 'succeeded') {
-      await sendEmails(env, [
-        {
-          key: `generation_succeeded:${generation.id}`,
-          template: 'generation_succeeded',
-          to: user.email,
-          userId: user.id,
-          locale: user.locale,
-          params: { generationId: generation.id, expiresAt: outputExpiresAt(generation.completed_at) },
-        },
-      ])
-    } else if (generation.status === 'failed' && generation.refunded && !SILENT_FAILURES.has(generation.error_code ?? '')) {
-      await sendEmails(env, [
-        {
-          key: `generation_failed:${generation.id}`,
-          template: 'generation_failed',
-          to: user.email,
-          userId: user.id,
-          locale: user.locale,
-          params: { generationId: generation.id, credits: generation.credits_cost },
-        },
-      ])
-    }
-  })
 }
 
 // 付款即时通知的消息（发给站长，固定中文）

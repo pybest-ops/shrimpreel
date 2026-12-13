@@ -7,9 +7,12 @@ import { useSession } from '#/lib/session'
 import { ErrorText, Spinner } from './ui'
 import { SignInModal } from './SignInModal'
 
-export function Pricing() {
+export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 } = {}) {
   const c = useContent()
   const p = c.pricing
+  // 标题层级随所在页面适配：独立 /pricing 页顶层是 h1，分组用 h2、卡片用 h3；首页区块顶层是 h2，分组用 h3、卡片用 h4
+  const GroupHeading = headingLevel === 2 ? 'h2' : 'h3'
+  const CardHeading = sellingPlans.length ? (headingLevel === 2 ? 'h3' : 'h4') : GroupHeading
   const { buy, pending, error, checkoutPaused, paused, loading } = useCheckout()
   const { user } = useSession()
   // 未登录点购买：弹登录窗（不再整页跳 /sign-in），登录成功后自动继续买刚才选的套餐。
@@ -71,16 +74,16 @@ export function Pricing() {
       {sellingPlans.length ? (
         <>
           <div className="mx-auto max-w-2xl text-center">
-            <h3 className="font-display text-2xl">{p.plansTitle}</h3>
+            <GroupHeading className="font-display text-2xl">{p.plansTitle}</GroupHeading>
             <p className="mt-2 text-sm text-muted">{p.plansBody}</p>
           </div>
           <div className="mx-auto grid max-w-3xl gap-5 md:grid-cols-2">
             {sellingPlans.map((plan) => (
-              <PlanCard key={plan.id} plan={plan} button={buyButton(plan.id, !!plan.highlight, p.subscribe)} />
+              <PlanCard key={plan.id} plan={plan} headingTag={CardHeading} button={buyButton(plan.id, !!plan.highlight, p.subscribe)} />
             ))}
           </div>
           <p className="text-center text-xs text-muted">{p.renewalNote}</p>
-          <h3 className="pt-6 text-center font-display text-2xl">{p.packsTitle}</h3>
+          <GroupHeading className="pt-6 text-center font-display text-2xl">{p.packsTitle}</GroupHeading>
         </>
       ) : null}
       <div className={`grid gap-5 ${gridCols}`}>
@@ -99,7 +102,7 @@ export function Pricing() {
               {highlight ? (
                 <span className="absolute -top-3 left-6 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-ink-fg">{p.popular}</span>
               ) : null}
-              <h3 className="font-display text-2xl">{info.name}</h3>
+              <CardHeading className="font-display text-2xl">{info.name}</CardHeading>
               <p className="mt-1 text-sm text-muted">{info.tagline}</p>
               <p className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className="font-display text-4xl">{formatPrice(pack.priceCents, pack.currency)}</span>
@@ -161,7 +164,7 @@ function yearlySaving(plan: SubscriptionPlan) {
   return percent > 0 ? percent : null
 }
 
-function PlanCard({ plan, button }: { plan: SubscriptionPlan; button: ReactNode }) {
+function PlanCard({ plan, headingTag: Heading = 'h3', button }: { plan: SubscriptionPlan; headingTag?: 'h2' | 'h3' | 'h4'; button: ReactNode }) {
   const p = useContent().pricing
   const info = p.plans[plan.id] ?? { name: plan.id, tagline: '' }
   const saving = yearlySaving(plan)
@@ -170,7 +173,7 @@ function PlanCard({ plan, button }: { plan: SubscriptionPlan; button: ReactNode 
       {plan.highlight ? (
         <span className="absolute -top-3 left-6 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-ink-fg">{p.popular}</span>
       ) : null}
-      <h3 className="font-display text-2xl">{info.name}</h3>
+      <Heading className="font-display text-2xl">{info.name}</Heading>
       <p className="mt-1 text-sm text-muted">{info.tagline}</p>
       <p className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="font-display text-4xl">{formatPrice(plan.priceCents, plan.currency)}</span>

@@ -39,6 +39,7 @@ export function Turnstile({ siteKey, onToken, resetKey }: { siteKey: string; onT
       if (cancelled || !turnstile || !ref.current) return
       widgetId = turnstile.render(ref.current, {
         sitekey: siteKey,
+        appearance: 'interaction-only',
         language: LOCALE_META[locale].tag.toLowerCase(),
         callback: (token: string) => onTokenRef.current(token),
         'expired-callback': () => onTokenRef.current(null),

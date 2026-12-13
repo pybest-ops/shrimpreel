@@ -59,9 +59,9 @@ test('支付邮件：同一事件重放、换事件 ID 重复回调都只发一�
   expect(emails[0].provider_message_id).toBeTruthy()
 })
 
-test('生成邮件：成功、失败退积分各一封，跟随用户最近使用的语言；重复标记失败不重发', async ({ request, browser }) => {
+test('生成任务不发邮件：成功、失败退积分与重复标记失败均不给用户发信，只保留付款邮件', async ({ request, browser }) => {
   const email = uniqueEmail('mail-gen')
-  const user = await devLogin(request, email)
+  await devLogin(request, email)
   await buyPackage(request, 'starter')
   const ok = await generate(request, { locale: 'zh' })
   const bad = await generate(request, { locale: 'zh', mockOutcome: 'fail' })
@@ -72,7 +72,7 @@ test('生成邮件：成功、失败退积分各一封，跟随用户最近使�
     await expect.poll(async () => (await generation(request, id)).status, { timeout: 60_000, intervals: [1000] }).toBe(status)
   }
 
-  // 已失败的任务再被管理员标记失败：不会二次退款，也不会二次发信
+  // 已失败的任务再被管理员标记失败：不会二次退款，也不会发信
   const admin = await browser.newContext({ baseURL: ORIGIN })
   try {
     await devLogin(admin.request, ADMIN_EMAIL)
@@ -81,16 +81,10 @@ test('生成邮件：成功、失败退积分各一封，跟随用户最近使�
     await admin.close()
   }
 
-  await expect
-    .poll(async () => (await outbox(request, { to: email })).map((e) => e.dedupe_key).sort(), { timeout: 10_000 })
-    .toEqual([`generation_failed:${bad}`, `generation_succeeded:${ok}`, expect.stringMatching(/^order_paid:/)])
-  const byTemplate = Object.fromEntries((await outbox(request, { to: email })).map((e) => [e.template, e]))
-  // 下单时是英文，之后在中文页面生成：每封邮件用发信当时的语言
-  expect(byTemplate.order_paid).toMatchObject({ locale: 'en', status: 'sent' })
-  expect(byTemplate.generation_succeeded).toMatchObject({ locale: 'zh', status: 'sent', user_id: user.id })
-  expect(byTemplate.generation_succeeded.params.expiresAt).toEqual(expect.any(String))
-  expect(byTemplate.generation_failed).toMatchObject({ locale: 'zh', status: 'sent', params: { generationId: bad, credits: SHORTEST.credits } })
-  expect(byTemplate.generation_failed.subject).toContain('积分已退回')
+  // 用户收件箱里只有购包时的付款收据，不包含 generation_succeeded / generation_failed
+  const emails = await outbox(request, { to: email })
+  expect(emails.map((e) => e.dedupe_key)).toEqual([expect.stringMatching(/^order_paid:/)])
+  expect(emails[0]).toMatchObject({ template: 'order_paid', locale: 'en', status: 'sent' })
 })
 
 test('举报邮件：未登录举报不发回执，只提醒管理员；临近截止、超时各提醒一次；下架后通知举报人和作者，不再提醒；登录用户填本人邮箱才收回执', async ({ page, browser }, testInfo) => {

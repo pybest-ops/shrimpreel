@@ -20,6 +20,7 @@ import { Route as AdminMessagesRouteImport } from './routes/admin/messages'
 import { Route as AdminRedeemCodesRouteImport } from './routes/admin/redeem-codes'
 import { Route as AdminReferralsRouteImport } from './routes/admin/referrals'
 import { Route as AdminReportsRouteImport } from './routes/admin/reports'
+import { Route as AdminRoadmapRouteImport } from './routes/admin/roadmap'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as AdminTakedownsRouteImport } from './routes/admin/takedowns'
 import { Route as Char123LocaleChar125IndexRouteImport } from './routes/{-$locale}/index'
@@ -101,6 +102,11 @@ const AdminReferralsRoute = AdminReferralsRouteImport.update({
 const AdminReportsRoute = AdminReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminRoadmapRoute = AdminRoadmapRouteImport.update({
+  id: '/roadmap',
+  path: '/roadmap',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
@@ -266,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/admin/redeem-codes': typeof AdminRedeemCodesRoute
   '/admin/referrals': typeof AdminReferralsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/takedowns': typeof AdminTakedownsRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
@@ -302,6 +309,7 @@ export interface FileRoutesByTo {
   '/admin/redeem-codes': typeof AdminRedeemCodesRoute
   '/admin/referrals': typeof AdminReferralsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/takedowns': typeof AdminTakedownsRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
@@ -342,6 +350,7 @@ export interface FileRoutesById {
   '/admin/redeem-codes': typeof AdminRedeemCodesRoute
   '/admin/referrals': typeof AdminReferralsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/takedowns': typeof AdminTakedownsRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
@@ -383,6 +392,7 @@ export interface FileRouteTypes {
     | '/admin/redeem-codes'
     | '/admin/referrals'
     | '/admin/reports'
+    | '/admin/roadmap'
     | '/admin/settings'
     | '/admin/takedowns'
     | '/{-$locale}/$slug'
@@ -419,6 +429,7 @@ export interface FileRouteTypes {
     | '/admin/redeem-codes'
     | '/admin/referrals'
     | '/admin/reports'
+    | '/admin/roadmap'
     | '/admin/settings'
     | '/admin/takedowns'
     | '/{-$locale}/$slug'
@@ -458,6 +469,7 @@ export interface FileRouteTypes {
     | '/admin/redeem-codes'
     | '/admin/referrals'
     | '/admin/reports'
+    | '/admin/roadmap'
     | '/admin/settings'
     | '/admin/takedowns'
     | '/{-$locale}/$slug'
@@ -568,6 +580,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/admin/reports'
       preLoaderRoute: typeof AdminReportsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/roadmap': {
+      id: '/admin/roadmap'
+      path: '/roadmap'
+      fullPath: '/admin/roadmap'
+      preLoaderRoute: typeof AdminRoadmapRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/settings': {
@@ -764,6 +783,7 @@ interface AdminRouteRouteChildren {
   AdminRedeemCodesRoute: typeof AdminRedeemCodesRoute
   AdminReferralsRoute: typeof AdminReferralsRoute
   AdminReportsRoute: typeof AdminReportsRoute
+  AdminRoadmapRoute: typeof AdminRoadmapRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminTakedownsRoute: typeof AdminTakedownsRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -782,6 +802,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminRedeemCodesRoute: AdminRedeemCodesRoute,
   AdminReferralsRoute: AdminReferralsRoute,
   AdminReportsRoute: AdminReportsRoute,
+  AdminRoadmapRoute: AdminRoadmapRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminTakedownsRoute: AdminTakedownsRoute,
   AdminIndexRoute: AdminIndexRoute,

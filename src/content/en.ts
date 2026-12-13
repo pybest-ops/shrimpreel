@@ -302,7 +302,7 @@ export function en(s: S) {
     },
     pricing: {
       eyebrow: 'Pricing',
-      title: subs ? 'Pay as you go, or subscribe' : 'Pay once, use whenever',
+      title: subs ? `${b} Pricing: Pay as You Go or Subscribe` : `${b} Pricing: Pay Once, Use Whenever`,
       subtitle: subs
         ? 'Buy a credit pack that never expires, or subscribe for a fresh monthly credit allowance.'
         : 'Simple credit packs with no subscription and no expiry.',

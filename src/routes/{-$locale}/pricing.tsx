@@ -36,7 +36,7 @@ function PricingPage() {
           <h1 className="mt-3 font-display text-5xl">{c.pricing.title}</h1>
           <p className="mt-4 text-muted">{c.pricing.subtitle}</p>
         </div>
-        <Pricing />
+        <Pricing headingLevel={2} />
         <p className="mt-8 text-center">
           <LocalLink to={articlePath('howTo')} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:text-accent-text">
             {c.pricing.guide} <ArrowRight className="size-4" />

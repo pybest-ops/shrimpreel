@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { findPlan } from '#/config/site'
+import { developmentPlan } from '#/content/development-plan'
 import { ledgerStatements } from './credits'
 import { emailConfig, retryEmail } from './email'
 import { audit, pageParams, publicGeneration, readJson, requireAdmin } from './http'
@@ -31,6 +32,9 @@ registerRedeemAdminRoutes(adminRoutes)
 registerReferralAdminRoutes(adminRoutes)
 registerSettingsAdminRoutes(adminRoutes)
 registerProbeAdminRoutes(adminRoutes)
+
+// 开发计划随代码发布，通过现有的管理员权限校验后才返回。
+adminRoutes.get('/roadmap', (c) => c.json({ items: developmentPlan }, 200, { 'Cache-Control': 'private, no-store' }))
 
 // 净收入：按实收币种汇总实收（缺失时用标价）减已退金额；orders 只统计未全额退款的
 const NET_REVENUE = `COALESCE(paid_currency, currency) AS currency, SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS orders,

@@ -2,7 +2,6 @@ import { defaultStyle, extensionForContentType, findStyle, findStyleDuration, fi
 import { jobToken, signedUploadUrl, templateSourceUrl } from './media'
 import { expireStatements, generationRefundStatements } from './credits'
 import { parseInputMeta } from './http'
-import { notifyGenerationFinished } from './notifications'
 import { moderateOutput } from './output-moderation'
 import { reconcilePendingOrders } from './reconcile'
 import type { GenerationRow, StoredOutput, UploadRow, VideoJobMessage } from './types'
@@ -386,10 +385,7 @@ async function pollGeneration(env: Env, generation: GenerationRow) {
     )
       .bind(stored[0]!.r2Key, JSON.stringify(stored), costCents, now, now, generation.id)
       .run()
-    if (saved.meta.changes) {
-      await notifyGenerationFinished(env, generation.id)
-      return
-    }
+    if (saved.meta.changes) return
     const current = await env.DB.prepare('SELECT status FROM generations WHERE id = ?').bind(generation.id).first<{ status: string }>()
     if (current?.status === 'succeeded') return
     if (writtenKeys.length) await env.MEDIA.delete(writtenKeys)
@@ -485,10 +481,7 @@ async function pollGeneration(env: Env, generation: GenerationRow) {
   )
     .bind(outputKey, JSON.stringify(videoOutputs), costCents, now, now, generation.id)
     .run()
-  if (saved.meta.changes) {
-    await notifyGenerationFinished(env, generation.id)
-    return
-  }
+  if (saved.meta.changes) return
   // webhook 和定时轮询可能同时处理同一任务：另一路已经成功落库时，同一个 outputKey 就是它的成片，不能删
   const current = await env.DB.prepare('SELECT status FROM generations WHERE id = ?').bind(generation.id).first<{ status: string }>()
   if (current?.status === 'succeeded') return
@@ -522,10 +515,7 @@ export async function failGeneration(env: Env, generationId: string, code: strin
     if (error instanceof Error && /UNIQUE constraint failed/i.test(error.message)) return false
     throw error
   }
-  // 只有这次调用真正把任务置为失败时才通知
-  const failed = Boolean(results[0]?.meta.changes)
-  if (failed) await notifyGenerationFinished(env, generationId)
-  return failed
+  return Boolean(results[0]?.meta.changes)
 }
 
 // 每 5 分钟：补投丢失的队列消息、超时任务失败退款、作废到期积分、年付订阅按月补发、pending 订单向支付商查单、清理过期会话和长期未支付订单、按保留期删除媒体

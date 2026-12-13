@@ -53,10 +53,22 @@
   color-scheme: dark;
 }
 
-/* clean：AI 工具站清爽默认风。纯白/浅灰画布 + 钴蓝强调、现代无衬线标题、规整圆角。
-   暗色组重写全部颜色，保证滑块、音频波形和上传框在高对比下清晰可读 */
+/* clean：AI 工具站清爽默认风。纯白/浅灰画布 + 钴蓝强调、自托管 Figtree 无衬线字体、规整圆角。
+   品牌名与顶栏链接对齐 denoisa calm 风格（正常大小写、不拉宽字距）。暗色组重写全部颜色，保证滑块、音频波形和上传框在高对比下清晰可读 */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url('./assets/fonts/figtree-latin-wght.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 [data-skin='clean'] {
-  --font-display-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'PingFang SC',
+  --font-display-family: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  --font-body-family: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'PingFang SC',
     'Microsoft YaHei', sans-serif;
   --btn-radius: 0.625rem;
   --card-radius: 1rem;
@@ -368,6 +380,28 @@
   .table-admin td {
     @apply border-b border-line px-3 py-2 align-top;
   }
+}
+
+/* clean：正文与标题统一用 Figtree；标题粗体收紧字距；品牌名、顶栏链接与小标签对齐 denoisa calm（正常大小写、不拉宽字距） */
+[data-skin='clean'] body {
+  font-family: var(--font-body-family);
+}
+[data-skin='clean'] .font-display {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+[data-skin='clean'] .eyebrow {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-skin='clean'] .brand-name {
+  font-family: var(--font-body-family);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-transform: none;
 }
 
 /* acid 的标题用粗无衬线、收紧字距，品牌名和顶栏链接不用全大写；不分层，盖过 font-normal 等工具类 */

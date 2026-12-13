@@ -1,5 +1,5 @@
 import { Link, Outlet, createFileRoute } from '@tanstack/react-router'
-import { ArrowLeft, Banknote, ChartNoAxesCombined, ClipboardList, Film, Flag, Gift, LayoutDashboard, Mail, MailCheck, ScrollText, SlidersHorizontal, Ticket, Users, Webhook } from 'lucide-react'
+import { ArrowLeft, Banknote, ChartNoAxesCombined, ClipboardList, Film, Flag, Gift, LayoutDashboard, ListTodo, Mail, MailCheck, ScrollText, SlidersHorizontal, Ticket, Users, Webhook } from 'lucide-react'
 import { LogoMark, Spinner } from '#/components/ui'
 import { site } from '#/config/site'
 import { useSession } from '#/lib/session'
@@ -11,6 +11,7 @@ export const Route = createFileRoute('/admin')({
 
 const NAV = [
   { to: '/admin', label: '概览', icon: LayoutDashboard, exact: true },
+  { to: '/admin/roadmap', label: '开发计划', icon: ListTodo },
   { to: '/admin/users', label: '用户', icon: Users },
   { to: '/admin/orders', label: '订单', icon: Banknote },
   { to: '/admin/reports', label: '经营报表', icon: ChartNoAxesCombined },

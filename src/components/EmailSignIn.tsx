@@ -137,7 +137,8 @@ export function EmailSignIn() {
               {cooldown > 0 ? t.resendIn(cooldown) : t.resend}
             </button>
           </div>
-          {siteKey ? <Turnstile siteKey={siteKey} onToken={setToken} resetKey={resetKey} /> : null}
+          {/* 仅在重发冷却结束后再按需挂载 Turnstile，避免用户在输入验证码登录时看到多余的人机校验 */}
+          {siteKey && cooldown === 0 ? <Turnstile siteKey={siteKey} onToken={setToken} resetKey={resetKey} /> : null}
         </form>
       )}
       <ErrorText code={error} />

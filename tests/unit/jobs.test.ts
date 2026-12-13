@@ -9,7 +9,6 @@ import { d1Shim, migrate } from './d1-sqlite'
 // 多步任务（yir 两步走）在轮询里进入下一步：jobs.ts 把新的服务商任务写回 generations，只写一次
 const status = vi.fn<(requestId: string, meta: Record<string, unknown>) => Promise<VideoStatus>>()
 vi.mock('#/server/video', () => ({ getVideoProvider: vi.fn(() => ({ id: 'yir', status, costCents: () => 0 })) }))
-vi.mock('#/server/notifications', () => ({ notifyGenerationFinished: async () => {} }))
 
 let sqlite: DatabaseSync
 let sent: unknown[]
