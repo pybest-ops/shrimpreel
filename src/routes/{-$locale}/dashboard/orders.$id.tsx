@@ -63,7 +63,7 @@ function OrderDetailPage() {
     )
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-2xl">{t.title}</h2>
         <div className="flex gap-2 print:hidden">
@@ -74,7 +74,7 @@ function OrderDetailPage() {
         </div>
       </div>
       <div className="card p-6" data-testid="order-detail">
-        <dl className="grid grid-cols-[minmax(120px,auto)_1fr] gap-x-6 gap-y-3 text-sm">
+        <dl className="grid grid-cols-[minmax(90px,auto)_minmax(0,1fr)] break-words gap-x-6 gap-y-3 text-sm">
           {rows.map(([label, value]) => (
             <div key={label} className="contents">
               <dt className="text-muted">{label}</dt>
@@ -84,9 +84,6 @@ function OrderDetailPage() {
         </dl>
       </div>
       <p className="text-sm text-muted">{order.provider === 'mock' ? t.mockNote : paid ? t.invoiceNote : t.unpaidNote}</p>
-      <LocalLink to="/contact" className="text-sm font-medium hover:underline print:hidden">
-        {t.contact}
-      </LocalLink>
     </div>
   )
 }

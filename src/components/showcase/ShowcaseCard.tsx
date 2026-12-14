@@ -19,58 +19,19 @@ export function ShowcaseCard({ sample, title, caption, trackLabels, onTrySample 
   const sc = c.showcase
 
   return (
-    <article className="card flex flex-col gap-4 p-4 sm:p-5" data-testid={`showcase-${sample.id}`}>
-      {sample.kind === 'image' ? (
-        <ImageCompare
-          beforeSrc={sample.before.src}
-          afterSrc={sample.after.src}
-          beforeLabel={sc.before}
-          afterLabel={sc.after}
-          beforeAlt={`${title} – ${sc.before}`}
-          afterAlt={`${title} – ${sc.after}`}
-          sliderLabel={sc.sliderLabel}
-          aspectRatio={sample.aspectRatio}
-          checkerboard={sample.checkerboard}
-          credit={sample.credit}
-        />
-      ) : sample.kind === 'audio' ? (
-        <AudioCompare
-          beforeSrc={sample.before.src}
-          afterTracks={sample.after.map((t) => ({
-            key: t.key,
-            src: t.src,
-            label: trackLabels?.[t.key] ?? t.key,
-          }))}
-          beforeLabel={sc.before}
-          afterLabel={sc.after}
-          playLabel={sc.play}
-          pauseLabel={sc.pause}
-          durationHint={sample.durationSeconds}
-          credit={sample.credit}
-        />
-      ) : (
-        <VideoCompare
-          before={sample.before}
-          after={sample.after}
-          beforeLabel={sc.before}
-          afterLabel={sc.after}
-          beforeAlt={`${title} – ${sc.before}`}
-          aspectRatio={sample.aspectRatio}
-          credit={sample.credit}
-        />
-      )}
-
-      <div className="flex items-start justify-between gap-3">
+    <article className="showcase-row" data-testid={`showcase-${sample.id}`}>
+      <ShowcaseMedia sample={sample} title={title} trackLabels={trackLabels} />
+      <div className="space-y-5">
         <div className="min-w-0 space-y-1">
-          <h3 className="text-base font-semibold">{title}</h3>
-          {caption ? <p className="text-sm leading-6 text-muted">{caption}</p> : null}
+          <h3 className="font-display text-3xl">{title}</h3>
+          {caption ? <p className="mt-3 leading-7 text-muted">{caption}</p> : null}
         </div>
         {onTrySample && sample.tryFile ? (
           <button
             type="button"
             onClick={() => onTrySample(sample)}
             data-testid={`showcase-try-${sample.id}`}
-            className="btn-ghost shrink-0 px-3 py-1.5 text-xs"
+            className="btn-ghost"
           >
             <span>{sc.tryThis}</span>
             <ArrowUpRight className="size-3.5" aria-hidden />
@@ -78,5 +39,50 @@ export function ShowcaseCard({ sample, title, caption, trackLabels, onTrySample 
         ) : null}
       </div>
     </article>
+  )
+}
+
+// 工作台和场景展示复用同一份媒体，首屏优先加载
+export function ShowcaseMedia({ sample, title, trackLabels, priority = false }: ShowcaseCardProps & { priority?: boolean }) {
+  const sc = useContent().showcase
+  return sample.kind === 'image' ? (
+    <ImageCompare
+      priority={priority}
+      beforeSrc={sample.before.src}
+      afterSrc={sample.after.src}
+      beforeLabel={sc.before}
+      afterLabel={sc.after}
+      beforeAlt={`${title} – ${sc.before}`}
+      afterAlt={`${title} – ${sc.after}`}
+      sliderLabel={sc.sliderLabel}
+      aspectRatio={sample.aspectRatio}
+      checkerboard={sample.checkerboard}
+      credit={sample.credit}
+    />
+  ) : sample.kind === 'audio' ? (
+    <AudioCompare
+      beforeSrc={sample.before.src}
+      afterTracks={sample.after.map((t) => ({
+        key: t.key,
+        src: t.src,
+        label: trackLabels?.[t.key] ?? t.key,
+      }))}
+      beforeLabel={sc.before}
+      afterLabel={sc.after}
+      playLabel={sc.play}
+      pauseLabel={sc.pause}
+      durationHint={sample.durationSeconds}
+      credit={sample.credit}
+    />
+  ) : (
+    <VideoCompare
+      before={sample.before}
+      after={sample.after}
+      beforeLabel={sc.before}
+      afterLabel={sc.after}
+      beforeAlt={`${title} – ${sc.before}`}
+      aspectRatio={sample.aspectRatio}
+      credit={sample.credit}
+    />
   )
 }

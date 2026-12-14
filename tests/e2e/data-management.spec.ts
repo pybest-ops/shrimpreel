@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { formatPrice } from '#/config/site'
-import { ORIGIN, buyPackage, clawbackCredits, content, credits, devLogin, json, pkg, post, uniqueEmail } from './helpers'
+import { isolateCreditSources, ORIGIN, buyPackage, clawbackCredits, content, credits, devLogin, json, pkg, post, uniqueEmail } from './helpers'
+
+isolateCreditSources()
 
 // wrangler.jsonc 的 ADMIN_EMAILS 默认包含此邮箱
 const ADMIN_EMAIL = 'admin@example.com'

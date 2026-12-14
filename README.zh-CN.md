@@ -4,7 +4,17 @@
 
 作者：[浅水虾](https://x.com/qianshuixia2026)，一只朝着深海出发的浅水虾。
 
-开源的多模态 AI 工具站 SaaS 母模板（支持 **图片 / 音频（含多轨分轨）/ 视频**），基于 ShrimpReel 的 Cloudflare 全栈底座（Workers + D1 + R2 + KV + Queues + Rate Limiting + Cron）。默认示例站为图片增强工具 **ClearFrame AI**（`clean` 主题 + 居中工作台 + 图片前后拖拽滑块 + 内置示例一键真实入队试跑）。
+开源的多模态 AI 工具站 SaaS 母模板（支持 **图片 / 音频（含多轨分轨）/ 视频**），基于 ShrimpReel 的 Cloudflare 全栈底座（Workers + D1 + R2 + KV + Queues + Rate Limiting + Cron）。默认示例站为图片增强工具 **ClearFrame AI**（`clean` 主题 + 双栏工作台 + 图片前后拖拽滑块 + 内置示例一键真实入队试跑）。
+
+### Ship Site 2.0
+
+- 用户端 `clean` 主题默认浅色，记住访客选择。桌面端左侧操作、右侧预览，手机端先看效果，选文件后优先显示操作。首页主标题上方的标语由中英文文案里的 `hero.badge` 定义，留空可隐藏。首页用不同底色区分效果展示、三步教程、工具说明、定价与常见问题，技术规格单独成表。用 `site.logoImage` 替换图标，留空显示 `logoMark`。
+- 图片站首页三步图解取第二组图片示例，只有一组时使用第一组。切换图解不改动工作台。末尾横幅取最后一组图片，其他模态保留文字教程和主题底色。首页积分包共用一份权益说明，常见问题分组直接展示。首页、定价页和文章在禁用脚本时也能阅读全部问答。
+- 登录后，点击页头头像，在下拉菜单中打开“我的文件”。
+- 工作台支持滑动、并排、放大和全屏查看。浏览示例保留当前模式，点击“使用此示例”才会装入文件并应用示例指定的模式。通过 `site.tool.samples` 替换 `public/demo/` 中的人像、商品和风景示例以及可选缩略图 `thumb`。每张 `-low.jpg` 由对应高清图降质制作，滑块仅演示清晰度差异。本地模拟处理原样返回输入文件。子站换成实测素材时同步更新两种语言的 `hero.creditNote`。
+- 默认新注册赠送 2 积分，永久有效，数量和期限可由后台覆盖。登录后按实际流水提示到账。智能增强每张 6 积分，4 倍放大每张 12 积分。定价默认展示积分包，按全部积分用于单一模式分别折算张数。
+- 登录和购买前的文件及参数以本地草稿保留 24 小时。登录后首页展示最近三个任务，文件到期前三天提醒下载。
+- 开启统计并获取同意后，可查看示例操作（`sample_select`、`compare_drag`、`sample_try`）、选文件（`file_select`）、草稿恢复（`draft_restore`）、处理结果（`task_finish`）、下载（`result_download`）及继续处理（`process_another`）。7 日回访率可用 GA4 同期群报告查看。浏览器事件只反映用户在页面上实际看到或执行的操作。
 
 ## 作为多模态 AI 工具站母模板使用
 
@@ -36,6 +46,7 @@ https://github.com/user-attachments/assets/895aab94-d0c9-474e-8d90-61a6c551e536
 - 前端/SSR：TanStack Start（React 19）+ Tailwind 4，`/` 英文、`/zh` 中文
 - API：Hono（`/api/*`、`/media/*`、`/sitemap.xml`、`/robots.txt`、`/llms.txt`、IndexNow key 文件），入口 `src/server.ts`
 - 支付：Waffo Pancake（默认）、Dodo Payments，均为 MoR；也可用 Stripe（你自己是商户，销售税自己处理）；`mock` 仅用于本地和 e2e
+  - 首页和定价页的套餐下方按实际收款渠道展示 Waffo 支付安全说明。模拟支付标明预览，切换其他渠道或暂停收款时隐藏。
 - 视频：fal.ai queue API（默认），可选 [yir.ai](https://yir.ai/?ref=qianshuixia) 网关、[NanoAPI](https://nanoapi.ai) 或 haomaotoken（Seedance 2.0）；`mock` 仅用于本地和 e2e。见下文“视频服务商”
 - 已具备：
   - 用户与积分：Google 登录（含 One Tap）和邮箱验证码登录、积分包、月付和年付订阅、积分流水、个人中心（视频/账单/设置/兑换码/邀请链接/注销/导出我的数据）；账单显示实付与退款，订单和积分流水可分页加载，每笔订单有可打印的详情页（税务发票由支付商出具）
@@ -43,17 +54,17 @@ https://github.com/user-attachments/assets/895aab94-d0c9-474e-8d90-61a6c551e536
   - 增长与运营：来源归因（UTM 与广告点击 ID，首次和最近触达；ChatGPT 等 AI 助手单独归类，后台可按来源看落地页）、访问 → 注册 → 下单 → 支付 → 生成漏斗、GA4 事件（带同意横幅）、成片公开分享页（用户自己开启，带链接预览图）
     - 先体验后登录：生成器把选好的照片、风格和时长存在浏览器里（IndexedDB，24 小时），登录、付款回来后还在；未登录时提示“照片会保留”和够当前时长的最便宜积分包价格。提交生成或退出登录时清除草稿
     - 手机扫码传图：桌面端生成器显示二维码，手机打开 `/phone-upload`（token 只在 URL fragment 里）选图，桌面几秒内收到。照片经 R2 的 `handoff/` 中转（链接 10 分钟有效、一码一张、cron 一小时后清理），桌面照常上传时再审核
-  - 站内反馈：公开页面右下角的“反馈”浮窗（`FeedbackWidget`，取代原来的客服圆钮）选类型（建议、Bug、好评、其他）写一段话提交，邮箱选填；`POST /api/feedback` 按 IP 限流、配了 Turnstile 时要过人机校验，和联系表单共用 `contact_messages` 表、后台“留言”页和管理员提醒（topic 为 `feedback_<类型>`，所在页面追加在正文末尾），不需要新迁移。
+  - 站内反馈：公开页面的反馈浮窗（`FeedbackWidget`，桌面右下角显示 Feedback，移动端保留本地语言文案）选类型（建议、Bug、好评、其他）写一段话提交，邮箱选填；`POST /api/feedback` 按 IP 限流、配了 Turnstile 时要过人机校验，复用 `contact_messages` 表、后台“留言”页和管理员提醒（topic 为 `feedback_<类型>`，所在页面追加在正文末尾），不需要新迁移。
   - 管理后台：概览（含服务商成本与毛利）、用户、订单、生成、举报下架、留言与反馈、支付事件、邮件、审计、经营报表与订单 CSV、兑换码、邀请排行、运营设置与测试连接
     - 开发计划（`/admin/roadmap`）：仅管理员可读，清单在 `src/content/development-plan.ts` 维护并随部署更新。未完成按高、中、低优先级排序，同级沿用排期。已完成默认折叠并按日期倒序。派生新站时可替换或清空模板条目。
     - 用户：按状态、角色、是否付费筛选，按注册时间、最近登录、积分排序；详情页有累计付款、生成统计、订单、积分批次与流水和针对该用户的管理员操作（补发可设有效期）
     - 订单：按订单号、邮箱、支付商流水号搜索；详情页把支付回调、积分变动、管理员操作和邮件合成一条时间线，可在详情页退款、查单或补单
     - 生成：按任务 ID、邮箱、服务商请求 ID 搜索
   - 交易邮件：邮箱登录验证码、积分到账、举报回执（仅登录用户）与处理结果；管理员收新举报、超时提醒、新留言和支付争议（Cloudflare Email Service，发件箱去重与重试）。任务处理完成与失败退积分不再给用户发邮件。
-  - 合规与内容安全：成片 AI 标识，外加可选（默认关闭）的机器可读 XMP 元数据和免费的 `/verify` 验证页；照片 7 天、成片 30 天自动清理；举报下架（48 小时队列，同一张原图的全部成片一并删除并拉黑）；上传图片审核和可选的成片逐帧审核；服务端记录同意勾选；联系和举报表单的 Turnstile 人机验证
+  - 合规与内容安全：成片 AI 标识，外加可选（默认关闭）的机器可读 XMP 元数据和免费的 `/verify` 验证页；照片 7 天、成片 30 天自动清理；举报下架（48 小时队列，同一张原图的全部成片一并删除并拉黑）；上传图片审核和可选的成片逐帧审核；服务端记录同意勾选；反馈和举报表单的 Turnstile 人机验证
   - 支付争议：拒付时回收积分并通知管理员，胜诉补回，Stripe 欺诈预警自动退款
   - 运维与安全：后台免部署切换维护模式、暂停收款、新订单的收款渠道、全站公告和每日生成上限；健康检查告警邮件、付款即时通知（Telegram、飞书、Discord 等）、D1 每日备份到 R2、前端错误上报到 Workers 日志、CSP（Report-Only，每次请求一个 nonce）与 Permissions-Policy
-  - 内容与 SEO：one-page 首页（How it works / What is 区块，可选的痛点和“自己拍 vs 用本站”对比区块）、可扩展的文章集合（`/guides` 列表页、相关文章）、法律页、联系表单；SSR 输出完整的 canonical、hreflang、JSON-LD 和 sitemap；文案按语言拆包；`npm run seo:check` 检查全站
+  - 内容与 SEO：one-page 首页（How it works / What is 区块，可选的痛点和“自己拍 vs 用本站”对比区块）、英文指南（`/guides` 列表页、`/guides/<slug>` 详情页）和双语工具落地页、法律页、站内反馈；SSR 输出完整的 canonical、hreflang、JSON-LD 和 sitemap；文案按语言拆包；`npm run seo:check` 检查全站
 
 更新日志见 [CHANGELOG.md](CHANGELOG.md)。功能建议与后续规划见 [docs/SAAS_VIDEO_FEATURES.md](docs/SAAS_VIDEO_FEATURES.md) 和 [ROADMAP.md](ROADMAP.md)。SEO 规则、关键词规划和审计结果见 [docs/SEO_AUDIT.md](docs/SEO_AUDIT.md)。全部环境变量和 `site.ts` 上线字段见 [docs/env.md](docs/env.md)，新增支付商的步骤与 webhook 返回码约定见 [docs/payments.md](docs/payments.md)，订阅的开关、套餐和支付商配置见 [docs/subscriptions.md](docs/subscriptions.md)，改代码前的约定（积分、支付入账、双语文案、迁移、e2e）见 [AGENTS.md](AGENTS.md)。
 
@@ -97,7 +108,7 @@ npm run dev -- --host 127.0.0.1      # http://127.0.0.1:3000
    node scripts/new-site.mjs --keyword "Denoisa" --domain denoisa.com --modality audio --write
    ```
    脚本一次改好以下内容，并打印按模态定制的人工清单：
-   - `src/config/site.ts`：关键词、品牌、Logo、域名、邮箱、`tool.heroLayout`（图片/音频为 `centered`，视频为 `split`）、`tool.outputKind`、`tool.input.kind`、`tool.pricingEstimate.unit`、`features.consentCheckbox`、`features.phoneUpload`、文章 slug、长尾词、发布/更新日期；同时清空旧站的站长验证、IndexNow key 和统计 ID。
+   - `src/config/site.ts`：关键词、品牌、Logo、域名、邮箱、`tool.heroLayout`（默认 `split`，可改为 `centered`）、`tool.outputKind`、`tool.input.kind`、`tool.pricingEstimate.unit`、`features.consentCheckbox`、`features.phoneUpload`、文章 slug、长尾词、发布/更新日期；同时清空旧站的站长验证、IndexNow key 和统计 ID。
    - `wrangler.jsonc`：Worker 与 D1/R2/Queue 资源名前缀、唯一 `ratelimits[].namespace_id`、`EMAIL_FROM`，并把 D1/KV id 重置为占位值。
    - `package.json`：`name`；并删除母模板自用的 `wrangler.staging.jsonc`。
 
@@ -115,9 +126,14 @@ npm run dev -- --host 127.0.0.1      # http://127.0.0.1:3000
 
 4. **重写双语文案（`src/content/en.ts`、`src/content/zh.ts`）**：
    - 补齐或修改 `tool.modes`（每个模式的名称与简介）、`tool.samples`（每个对比样例的标题、说明与多轨名称 `tracks`）。
-   - 重写 `hero`、`madeWith`、`howTo`、`whatIs`、`specs`、`features`、`ideas`（Use Cases）、`faq` 和两篇核心文章（`articles.trend`、`articles.howTo`），确保首页正文自然覆盖 `site.seo.secondaryKeywords`。`problem`、`withWithout`、`specs` 设为 `null` 即不渲染。
-   - 整站只换关键词容易被 Google 判为 [scaled content abuse](https://developers.google.com/search/docs/essentials/spam-policies#scaled-content)；建议每站至少 1 篇 1,200 词以上支柱指南 + 4–6 篇长尾教程/对比页。
-   - **文章与功能落地页**：在 `site.articles` 加项并在各语言 `articles` 补同名 key（缺了 typecheck 报错）；支持 `cover`（1200×630）、段落 `media` / `table`、文章级 `faq`（输出 FAQPage JSON-LD），以及 `landing: true` 嵌入工作台做长尾词功能落地页。
+   - 重写 `hero`、`madeWith`、`howTo`、`whatIs`、`specs`、`features`、`ideas`（Use Cases）、`faq` 和工具落地页（`articles.howTo`），确保首页正文自然覆盖 `site.seo.secondaryKeywords`。`problem`、`withWithout`、`specs` 设为 `null` 即不渲染。
+   - 每个子站按实际用途撰写指南，避免只替换关键词批量发布相似内容。参阅 [Google 的大规模内容滥用政策](https://developers.google.com/search/docs/essentials/spam-policies#scaled-content)。
+   - **工具与菜单**　一级入口带图标。桌面端悬停展开下拉菜单，触屏点按展开，键盘用回车或空格切换，Esc 收起。菜单只区分工具类别，具体用量在工具目录与工作台显示。`/tools` 按实际计费规则列出工具。所有档位都不扣积分的工具也会进入 `/free-tools`，登录要求沿用原流程。赠送积分不影响分类。图片和音频在 `site.tool.modes`、视频在 `site.styles` 设置可选的 `slug`，即可生成双语一级工具页。未设置时，菜单会打开首页并预选该工具。进入独立页或明确选中免费工具时，只恢复对应工具的草稿。
+   - **移动端导航**　手机顶栏只显示头像，点开头像可查看完整积分和我的文件。语言切换位于主菜单最下方，纯英文页面不显示。桌面顶栏保留语言按钮。启用场景或对比栏目后，1024 至 1119 像素宽的顶栏也把余额收进头像菜单。
+   - **场景与竞品对比**　在 `site.articles` 选填 `section: 'use-cases'` 或 `section: 'compare'`，再填 `modeId` 或 `style`。在 `src/content/guides.ts` 维护英文正文，`navTitle` 可缩短菜单标题。两个栏目按需生成英文目录和详情页。空栏目自动隐藏。页脚的价格入口归入产品列，指南单独成列。
+   - **指南与工作台**　在 `site.articles` 登记文章标识、网址和日期。列表介绍和普通文章（如 `articles.trend`）只在 `src/content/guides.ts` 写英文。旧的 `/<slug>`、`/zh/<slug>` 文章地址会永久跳转到 `/guides/<slug>`。工具落地页保留一级路径，在 `en.ts`、`zh.ts` 使用相同的文章标识。`intro` 在标题后直接回答问题。正文用 `links` 引用文章标识，四节起自动生成目录。图片和音频配置 `landing: true` 与 `modeId`，视频配置 `landing: true` 与 `style`。正文已有步骤时设 `showSteps: false`。普通文章和工具落地页首尾使用相同的试用主按钮，点击后进入同语言首页的 `#create`。图片和音频用 `?mode=<id>` 预选模式，视频用 `?style=<id>` 预选风格，选中免费工具时只恢复该工具的草稿，其余情况优先恢复已有草稿。见[子站配置与验收](docs/SEO_AUDIT.md)。
+
+   - **公开信息**　按页面维护 `site.seo.pageUpdatedAt`。`/llms.txt` 自动生成输入规格、收费、保留期限与指南链接。正式站如需单独禁止 GPTBot 训练抓取，设置 `site.seo.blockGPTBot: true`，搜索抓取规则保持不变。
 
 5. **替换展示与试玩素材（`public/`）**：
    - 替换 `public/demo/*` 为自有或已授权的前后对比素材，并更新 `site.tool.samples`：
@@ -285,8 +301,8 @@ SMOKE_BASE_URL=https://video-template-staging.<子域名>.workers.dev SMOKE_EXPE
 
 - **主题**：`site.theme` 选整站外观，写在 `<html data-skin>` 上，访客仍可切换亮色 / 暗色。`classic`（默认）：暖白纸张、品红强调、衬线标题、胶囊按钮；`acid`：锌黑 / 奶白、黄绿强调、无衬线粗标题、小圆角按钮；`holiday`：圣诞，亮色霜白、暗色“平安夜”深松绿，蔓越莓红强调加暖金点缀，标题用 Young Serif（SIL OFL 1.1，字体和许可证自托管在 `src/assets/fonts/` 并预加载），页头页脚有格纹丝带，首屏有小雪（系统开了“减少动态效果”时不动）。颜色、字体、圆角都是 `src/styles.css` 里的 CSS 变量，新增主题时在 `src/lib/theme.ts` 登记并写亮色、暗色两组变量（`tests/unit/theme.test.ts` 核对）。
   - 统计同意卡片（填了 `ga4Id` 或 `clarityId` 时启用，只对欧洲经济区、英国、瑞士和无法判断国家的访客自动弹出）在右下角，不挡正文；“接受”和“拒绝”同样大小，× 只收起本次，不记录选择。
-  - `/llms.txt` 由 `site` 和英文文案生成：关键事实（输入、风格、时长与价格、积分包和套餐、风格有配乐时写配乐、无可见水印、失败退款、保存期限、登录方式）、页面、指南和条款。配置推不出来的事实，例如收宠物照片、和名字相近的站不是一家，写在 `site.seo.llmsFacts`。
-  - 页脚“问问 AI”：链接 `/llms.txt`，并列出 ChatGPT、Claude、Perplexity、Gemini（Google AI Mode）、Grok 按钮，带一段预填提问（`footer.askAiPrompt`，含首页和 `llms.txt` 地址）在新标签打开，链接 `nofollow`。
+  - `/llms.txt` 复用站点配置和英文正文，列出输入限制、实际计费、输出格式、在售方案、文件保留期、常见问题和各语言的公开入口。额外可核实的事实写入 `site.seo.llmsFacts`。修改配置后用 `npm run seo:check` 复核六类报告，并人工检查引言。
+  - 页脚“问问 AI”：链接 `/llms.txt`，并列出 ChatGPT、Claude、Perplexity、Gemini（Google AI Mode）、Grok 按钮，带一段预填提问（`footer.askAiPrompt`，含当前语言公开页面和 `llms.txt` 地址）在新标签打开，链接 `nofollow`。
 - **积分**：每笔变动都写流水，`idempotency_key` 唯一（`order:<id>`、`order_refund:<id>`、`generation:<id>` 等），与批次、余额更新在同一个 D1 batch 里，重复入账会整体回滚。
   - 批次：每次入账是一个批次（`credit_grants`），可以带到期时间。买的积分永不过期；注册赠送按运营设置里的有效期到期（默认 `site.signupBonusValidDays`，0 = 永不过期）；后台补发时可填有效期（1–3650 天）。
   - 扣费先扣最早到期的批次，永不过期的最后扣，从哪些批次扣了多少记在 `credit_allocations`。分配在 SQL 里完成，余额不足时整个 batch 回滚，并发扣费不会超扣。生成失败按明细原路退回；退款回收时先扣该订单买的批次。

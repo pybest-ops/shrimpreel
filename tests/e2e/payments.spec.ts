@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { site } from '#/config/site'
-import { SHORTEST, buyPackage, clawbackCredits, credits, devLogin, json, ledger, pkg, post, uniqueEmail, uploadPhoto } from './helpers'
+import { isolateCreditSources, SHORTEST, buyPackage, clawbackCredits, credits, devLogin, json, ledger, pkg, post, uniqueEmail, uploadPhoto } from './helpers'
+
+isolateCreditSources()
 
 const STARTER = pkg('starter').credits
 const PARTY = pkg('party')

@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { TOOL_MODES, calculateModeCredits, cheapestPackageCovering, defaultToolMode, formatPrice, site } from '../../src/config/site'
-import { PHOTO, SHORTEST, SOLO_HOME, content, credits, devLogin, ledger, pkg, uniqueEmail } from './helpers'
+import { ORIGIN, json, PHOTO, SHORTEST, SOLO_HOME, content, credits, devLogin, ledger, pkg, uniqueEmail } from './helpers'
 
 const IS_TOOL_MODE = site.tool.outputKind !== 'video'
+// 默认赠送与购买流水分别核对
+const WELCOME = site.signupBonusCredits
 const STARTER = pkg('starter').credits
 const DEFAULT_COST = IS_TOOL_MODE ? calculateModeCredits(defaultToolMode)!.credits : SHORTEST.credits
 const HIGHEST_MODE = TOOL_MODES[TOOL_MODES.length - 1]!
@@ -13,6 +15,7 @@ const HIGHEST_COST = IS_TOOL_MODE ? calculateModeCredits(HIGHEST_MODE)!.credits 
 test('定价页未登录点购买：弹登录窗不跳转', async ({ page }) => {
   await page.goto('/pricing')
   await expect(page.getByTestId('nav-sign-in').or(page.getByTestId('account-menu'))).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByTestId('waffo-checkout')).toContainText(content.en.pricing.waffo.preview)
   await page.getByTestId('buy-starter').click()
   await expect(page.getByTestId('sign-in-modal')).toBeVisible()
   await expect(page).toHaveURL(/\/pricing$/)
@@ -34,9 +37,9 @@ test('新用户：登录 → 购买 → 生成 → 个人中心看到视频与�
   await modal.getByTestId('dev-login').click()
   await expect(modal).toHaveCount(0)
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByTestId('nav-credits')).toHaveText('0 credits')
+  await expect(page.getByTestId('nav-credits')).toHaveText(`${WELCOME} credits`)
   await page.goto('/dashboard')
-  await expect(page.getByTestId('dashboard-credits')).toHaveText('0 credits')
+  await expect(page.getByTestId('dashboard-credits')).toHaveText(`${WELCOME} credits`)
 
   await page.goto('/pricing')
   await page.getByTestId('buy-starter').click()
@@ -44,7 +47,7 @@ test('新用户：登录 → 购买 → 生成 → 个人中心看到视频与�
   await shot('02-mock-checkout')
   await page.getByTestId('mock-pay').click()
   await expect(page.getByTestId('checkout-result')).toHaveAttribute('data-status', 'paid')
-  await expect(page.getByTestId('nav-credits')).toHaveText(`${STARTER} credits`)
+  await expect(page.getByTestId('nav-credits')).toHaveText(`${WELCOME + STARTER} credits`)
   await shot('03-checkout-paid')
 
   await page.goto(SOLO_HOME)
@@ -64,8 +67,13 @@ test('新用户：登录 → 购买 → 生成 → 个人中心看到视频与�
   // 结果带 AI 生成标识与保存期限提示
   await expect(page.getByTestId('generator').getByTestId('ai-badge')).toBeVisible()
   await expect(page.getByTestId('ai-notice')).toContainText('AI-generated')
-  await expect(page.getByTestId('nav-credits')).toHaveText(`${STARTER - DEFAULT_COST} credits`)
+  await expect(page.getByTestId('nav-credits')).toHaveText(`${WELCOME + STARTER - DEFAULT_COST} credits`)
   await shot('04-generation-succeeded')
+  await expect(page.getByRole('heading', { name: content.en.studio.recent })).toBeVisible()
+  await page.getByRole('button', { name: content.en.generator.makeAnother }).click()
+  await expect(page.getByTestId('generation-output')).toHaveCount(0)
+  await expect(page.getByTestId('consent')).not.toBeChecked()
+  await expect(page.getByTestId('generator').locator('img[src^="blob:"]')).toHaveCount(0)
 
   await page.goto('/dashboard')
   const item = page.getByTestId('video-item')
@@ -84,12 +92,13 @@ test('新用户：登录 → 购买 → 生成 → 个人中心看到视频与�
 
   await page.goto('/dashboard/billing')
   await expect(page.getByTestId('orders-table').locator('tbody tr')).toHaveCount(1)
-  await expect(page.getByTestId('ledger-table').locator('tbody tr')).toHaveCount(2)
+  await expect(page.getByTestId('ledger-table').locator('tbody tr')).toHaveCount(WELCOME ? 3 : 2)
   await shot('06-billing')
   const entries = await ledger(page.request)
   expect(entries.map((e) => [e.reason, e.delta]).sort()).toEqual([
     ['generation', -DEFAULT_COST],
     ['purchase', STARTER],
+    ...(WELCOME ? [['signup_bonus', WELCOME]] : []),
   ])
 })
 
@@ -132,4 +141,19 @@ test('生成器就地购买：余额不足时按钮是够用的最便宜的包�
   await page.getByTestId('mock-pay').click()
   await expect(page.getByTestId('checkout-result')).toHaveAttribute('data-status', 'paid')
   await expect(page.getByTestId('nav-credits')).toHaveText(`${balance + pack.credits} credits`)
+})
+
+
+// 只使用新建的测试账号验证默认奖励，不能通过注销刷积分
+test('注册赠送：重复登录不叠加，注销后同邮箱重新注册不再赠送', async ({ request }) => {
+  const email = uniqueEmail('signup-once')
+  const first = await devLogin(request, email)
+  expect(first.credits).toBe(WELCOME)
+  expect((await devLogin(request, email)).credits).toBe(WELCOME)
+  expect((await ledger(request)).filter((e) => e.reason === 'signup_bonus')).toHaveLength(WELCOME ? 1 : 0)
+  await json(request.delete('/api/account', { headers: { origin: ORIGIN } }))
+  const next = await devLogin(request, email)
+  expect(next.id).not.toBe(first.id)
+  expect(next.credits).toBe(0)
+  expect(await ledger(request)).toEqual([])
 })

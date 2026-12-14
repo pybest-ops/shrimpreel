@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useContent } from '#/lib/i18n'
 import { useSession } from '#/lib/session'
 import { SignInPanel } from './SignInPanel'
-import { LogoMark } from './ui'
+import { BrandIcon } from './ui'
 
 // 生成器的登录弹窗：不离开页面，已选的照片留在内存里。登录方式和登录页共用 SignInPanel；
 // 登录成功（会话里出现用户）后自动关闭。Esc、点遮罩或右上角关闭；打开期间禁止背景滚动
@@ -31,8 +31,20 @@ export function SignInModal({
   }, [user, onClose])
 
   useEffect(() => {
+    // 弹窗打开后把键盘焦点保留在表单，关闭后回到原按钮
+    const previous = document.activeElement
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
+      if (event.key === 'Tab') {
+        const fields = dialogRef.current?.querySelectorAll<HTMLElement>('button:enabled, input:enabled, a[href]')
+        if (!fields?.length) return
+        const first = fields[0]!
+        const last = fields[fields.length - 1]!
+        if (event.shiftKey ? document.activeElement === first || document.activeElement === dialogRef.current : document.activeElement === last) {
+          event.preventDefault()
+          ;(event.shiftKey ? last : first).focus()
+        }
+      }
     }
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -40,6 +52,7 @@ export function SignInModal({
     dialogRef.current?.focus()
     return () => {
       document.body.style.overflow = overflow
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
       window.removeEventListener('keydown', onKey)
     }
   }, [onClose])
@@ -58,7 +71,7 @@ export function SignInModal({
         <button type="button" onClick={onClose} aria-label={g.close} className="absolute top-3 right-3 grid size-8 place-items-center rounded-full text-muted hover:bg-bg-soft hover:text-fg">
           <X className="size-4" />
         </button>
-        <LogoMark className="mx-auto size-12 text-base" />
+        <BrandIcon className="mx-auto size-12 text-base" />
         <div className="space-y-2">
           <h2 id="sign-in-modal-title" className="font-display text-2xl">
             {title ?? g.signInTitle}

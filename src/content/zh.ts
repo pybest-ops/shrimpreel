@@ -1,6 +1,7 @@
 // 简体中文文案，结构必须与 en.ts 一致（由 Content 类型约束）
 import type { PricingEstimate, site as Site } from '#/config/site'
 import type { Content } from './en'
+import { englishGuides } from './guides.ts'
 
 type S = typeof Site
 type StyleId = S['styles'][number]['id']
@@ -12,25 +13,33 @@ type ToolModeCopy = { name: string; tagline: string }
 type ToolSampleCopy = { title: string; caption: string; tracks?: Record<string, string> }
 
 export function zh(s: S): Content {
+  // 列表和普通文章统一指向英文内容。
+  const guides = englishGuides(s)
+  // 工作台和指南共用时长取整与最低消费说明。
+  const minuteRate = (rate: number, min: number) => `每分钟 ${rate} 积分，不足一分钟按一分钟计，最低 ${min} 积分`
   const k = s.keyword
   // 是否在卖订阅（site.subscriptionsEnabled 且有套餐），决定订阅相关文案是否出现
   const subs = s.subscriptionsEnabled && s.plans.length > 0
   const b = s.brandName
   const styles: Record<StyleId, StyleCopy> = {
-    'neon-shuffle-v1': { name: `${k} 画质增强`, tagline: '一键恢复清晰细节与自然质感。' },
+    [s.styles[0].id]: { name: `${k} 画质增强`, tagline: '一键恢复清晰细节与自然质感。' },
   }
   const toolModes: Record<ToolModeId, ToolModeCopy> = {
     enhance: { name: '智能增强', tagline: '去除模糊、压缩噪点与发虚边缘。' },
-    'upscale-4x': { name: '4 倍高清放大', tagline: '将低分辨率图片无损放大至 4 倍，适合电商与打印。' },
+    'upscale-4x': { name: '4 倍高清放大', tagline: '放大低清图片，适合电商与打印。' },
   }
   const toolSamples: Record<ToolSampleId, ToolSampleCopy> = {
     portrait: {
-      title: '人像清晰修复',
-      caption: '从压缩模糊的人像中找回五官细节与自然光影。',
+      title: '人像',
+      caption: '把滑块移到眼睛附近，对比睫毛和逆光下的发丝。',
     },
     product: {
-      title: '商品与细节放大',
-      caption: '锐化轮廓并放大低清素材，直接满足商品详情页需求。',
+      title: '商品',
+      caption: '对照耳罩的皮革纹理和金属边缘的反光。',
+    },
+    landscape: {
+      title: '风景',
+      caption: '沿山脊拖动滑块，观察远处的岩石与林木轮廓。',
     },
   }
   const { uploadDays, outputDays } = s.retention
@@ -58,6 +67,32 @@ export function zh(s: S): Content {
       modes: toolModes,
       samples: toolSamples,
     },
+    studio: {
+      reward: (n: number, balance: number) => `注册赠送 ${n} 积分，当前余额 ${balance} 积分`,
+      workspace: '工作台',
+      drop: '松开即可添加文件',
+      paste: '拖放到这里，或粘贴图片',
+      preview: '预览',
+      drag: '拖动查看对比',
+      split: '滑动对比',
+      paired: '并排查看',
+      expand: '全屏查看',
+      closeView: '退出全屏',
+      useSample: '使用此示例',
+      zoom: '放大查看',
+      fit: '适应窗口',
+      restore: '已恢复上次的草稿',
+      clear: '清除文件',
+      recent: '最近处理',
+      all: '查看全部',
+      soon: '即将过期',
+      reuse: '继续处理当前文件',
+      retry: '检查并重试',
+      leave: '可以离开此页面，稍后在“我的文件”查看进度。',
+      or: '或',
+      contents: '本页目录',
+      check: '请检查文件和处理选项。如果仍然失败，请联系客服。',
+    },
     showcase: {
       before: '处理前',
       after: '处理后',
@@ -73,8 +108,6 @@ export function zh(s: S): Content {
       pricingDescription: subs
         ? `${b} 积分包与月付、年付订阅：积分包永不过期，订阅随时可取消；处理失败自动退还积分。`
         : `${b} 积分包：一次购买，积分永不过期；处理失败自动退还积分，未使用的积分包 14 天内可退款。`,
-      contactTitle: `联系我们 – ${b}`,
-      contactDescription: `关于账单、退款、任务失败或商务合作的问题，请联系 ${b} 团队，我们通常在一个工作日内回复。`,
       signInTitle: `登录 – ${b}`,
       dashboardTitle: `我的文件 – ${b}`,
       privacyDescription: `${b} 如何收集、使用、保存和保护你上传的文件、处理结果及账户数据，以及你如何删除它们。`,
@@ -89,6 +122,15 @@ export function zh(s: S): Content {
     },
     alt: {
       inputPhoto: `${b} 示例输入图片`,
+    },
+    catalog: {
+      product: '产品', tools: '工具', allTools: '全部工具', paid: '消耗积分', free: '免费',
+      freeTools: '免费工具', allFree: '全部免费工具', from: (n: number) => `${n} 积分起`,
+      allGuides: '全部指南（英文）', related: '相关内容',
+      'use-cases': { title: '使用场景（英文）', all: '全部使用场景', intro: `按使用场景选择适合的 ${b} 工具，了解具体操作步骤。` },
+      compare: { title: '产品对比（英文）', all: '全部对比', intro: `对比 ${b} 与其他工具的功能、效果和费用。` },
+      toolsIntro: `查看 ${b} 各项工具的用途和积分消耗，选择适合的工具直接进入工作区。`,
+      freeIntro: `浏览 ${b} 免费工具，选择需要的功能即可进入工作区。这些工具都不消耗积分。`,
     },
     nav: {
       features: '功能',
@@ -106,51 +148,53 @@ export function zh(s: S): Content {
       menu: '菜单',
     },
     hero: {
-      title: `${b} – AI 图片增强与高清放大`,
-      subtitle: `上传模糊、压缩或低分辨率图片，几秒内恢复清晰细节。适用于人像照片修复、电商商品图与设计素材放大。`,
-      badge: `在线 AI 图片工具 · ${uploadTypes}`,
+      title: `${k} AI 图片增强`,
+      subtitle: `修复模糊照片，提升细节清晰度，最高支持 4 倍放大。`,
+      badge: { image: '让每个细节都经得起放大', audio: '让每一处细节都被听见', video: '让每一帧都值得回看' }[s.tool.outputKind],
       original: '原图',
       aiVersion: '增强后',
-      chips: [`支持 ${uploadTypes} · 最大 ${uploadMb} MB`, '无可见水印', uploadDays > 0 ? `${uploadDays} 天自动清理` : '私密存储'],
-      creditNote: '当前示例图为模板自带的占位演示素材。',
+      chips: ['私密存储', uploadDays > 0 ? `原文件 ${uploadDays} 天后自动删除` : '随时删除', '处理失败退还积分'],
+      creditNote: `演示示意`,
     },
     generator: {
       title: '开始处理',
-      stepPhoto: '上传图片',
-      dropTitle: '拖入图片或点击上传',
+      stepPhoto: s.tool.input.kind === 'image' ? '上传图片' : '上传文件',
+      dropTitle: s.tool.input.kind === 'audio' ? '选择音频' : s.tool.input.kind === 'video' ? '选择视频' : '选择图片',
       dropHint: `${uploadTypes} · 不超过 ${uploadMb} MB`,
-      guidance: `支持 ${uploadTypes}，不超过 ${uploadMb} MB；也可以直接点下方示例图，走一遍真实的上传与队列处理流程。`,
-      trySampleLabel: '手头没有图片？试一个示例：',
-      change: '更换图片',
+      guidance: `选择文件后可在这里预览。`,
+      trySampleLabel: `试用示例`,
+      change: '更换文件',
       photoLeft: '图片 1',
       photoRight: '图片 2',
       duoGuidance: '该模式需要两张图片，请分别上传。',
       uploading: '上传中…',
       uploaded: '文件已就绪',
-      stepStyle: '处理模式',
+      stepStyle: `处理模式`,
       stepLength: '画质与档位',
       seconds: (n: number) => `${n} 秒`,
       full: '完整版',
+      perMinute: (n: number) => `${n} 积分/分钟`,
+      minuteRate,
       creditsLabel: (n: number) => `${n} 积分`,
-      consent: '我拥有该文件的使用权或已获得处理许可，并遵守本站使用规范。',
+      consent: `我有权处理此文件，并遵守本站使用规范。`,
       consentSeats: '我拥有全部上传文件的使用权或已获得处理许可，并遵守本站使用规范。',
       optional: '可选',
       addPhoto: '添加图片',
       removePhoto: '移除图片',
-      ctaSignUp: '免费注册，立即开始',
+      ctaSignUp: `登录并继续`,
       ctaGenerate: (n: number) => `立即处理 · ${n} 积分`,
       ctaBuy: '购买积分后继续',
       ctaBuyPack: (credits: number, price: string) => `购买 ${credits} 积分 · ${price}`,
       seePacks: '查看全部套餐',
       balance: (n: number) => `余额：${n} 积分`,
       needMore: (n: number) => `当前选项还差 ${n} 积分。`,
-      needPhoto: '请先上传图片或选择一个示例。',
+      needPhoto: '请先选择文件或试用示例。',
       needConsent: '请先勾选文件授权确认。',
       signInTitle: '登录后开始处理',
       signInBody: '登录过程中，你选择的文件和选项会保留。',
       close: '关闭',
       queued: '排队中…',
-      processing: '正在云端处理，通常很快完成；你可以先离开本页。',
+      processing: `正在处理文件…`,
       succeeded: '处理已完成',
       failed: '本次处理失败。',
       refunded: '积分已退回你的余额。',
@@ -159,9 +203,9 @@ export function zh(s: S): Content {
       makeAnother: '再处理一个',
       aiNotice: '本结果由 AI 生成，用于商业发布前请先核对细节。',
       expiresOn: (date: string) => `请在 ${date} 前下载，之后结果文件会被自动删除。`,
-      draftKept: '登录后会保留你选择的文件和参数。',
+      draftKept: `草稿在此浏览器中最多保留 24 小时。`,
       guestPrice: (credits: number, price: string) => `本次处理消耗 ${credits} 积分 · 积分包 ${price} 起`,
-      phoneOpen: '图片在手机里？扫码上传',
+      phoneOpen: `手机扫码上传`,
       phoneTitle: '用手机上传',
       phoneHelp: '用手机相机扫描二维码并打开链接，选择或拍摄一张图片。手机上不需要登录。',
       phoneWaiting: '等待你的文件…',
@@ -180,8 +224,8 @@ export function zh(s: S): Content {
     },
     madeWith: {
       eyebrow: '效果对比',
-      title: '左右拖动，查看原图与增强对比',
-      body: `看看 ${b} 如何在不产生生硬白边的前提下恢复清晰边缘。点击任意示例可直接装入上方工作台，体验完整队列处理。`,
+      title: '看看照片里容易丢失的细节',
+      body: '左右拖动，对比同一张照片的两个清晰度版本。查看演示不扣积分。',
       photoLabel: '原图',
       resultLabel: '增强后',
     },
@@ -208,11 +252,11 @@ export function zh(s: S): Content {
     },
     howTo: {
       eyebrow: '使用方法',
-      title: `三步用 ${b} 完成图片增强`,
+      title: `三步提升图片清晰度`,
       steps: [
-        { title: '上传图片或选一个示例', body: `将 ${uploadTypes} 文件（不超过 ${uploadMb} MB）拖入工作台，或直接点内置示例图。` },
-        { title: '选择处理档位', body: '按用途挑选合适的增强模式或放大档位，消耗积分一目了然。' },
-        { title: '云端处理并下载', body: '等待队列完成，在线预览效果并下载无水印结果文件。' },
+        { title: '上传图片或选一个示例', body: `拖入 ${uploadMb} MB 以内的 ${uploadTypes} 图片，或在预览区点击“使用此示例”。` },
+        { title: '选择处理模式', body: '照片模糊时选智能增强，需要更大尺寸时选高清放大。提交前确认所需积分。' },
+        { title: '对比并下载', body: '处理完成后，切换到并排查看，放大检查细节。也可以稍后到“我的文件”下载。' },
       ],
       cta: '去工作台试试',
       guide: '查看详细教程',
@@ -221,8 +265,8 @@ export function zh(s: S): Content {
       eyebrow: '关于工具',
       title: `${b} 是什么？`,
       paragraphs: [
-        `${b} 是一款运行在浏览器里的 AI 图片增强与高清放大工具。无论是修复模糊人像、清理电商商品图，还是把低分辨率素材放大用于排版和打印，所有计算都在云端异步完成，不拖慢本地设备。`,
-        `我们提供透明的积分包计费（积分永不过期）与可选订阅，文件默认私密存储并按周期自动清理；万一处理失败，积分会自动原路退回账户余额。`,
+        `${b} 是一款在线 AI 图片增强与高清放大工具。它能减少照片里的模糊和压缩噪点，也能放大商品图和打印素材。`,
+        `选好模式后就能看到所需积分。处理在云端完成，关闭页面也能继续，稍后到“我的文件”查看结果。`,
       ],
       guide: `阅读完整的 ${k} 使用指南`,
     },
@@ -241,14 +285,14 @@ export function zh(s: S): Content {
     },
     features: {
       eyebrow: '核心能力',
-      title: `为高频 ${k} 工作流打造`,
+      title: `从上传到下载，文件如何处理`,
       items: [
-        { title: '一键增强，零上手门槛', body: '拖入文件或点内置示例即可开始，无需安装软件或折腾复杂参数。' },
-        { title: '云端异步队列', body: '任务在云端稳定排队处理，关闭页面也不影响，结果自动保存在“我的文件”。' },
-        { title: '直观前后对比', body: '支持直观的前后效果对比，清晰度提升一眼可见。' },
+        { title: '在浏览器里处理', body: '拖入、粘贴或从手机扫码上传图片，无需安装软件。' },
+        { title: '离开页面也能继续', body: '任务在云端稳定排队处理，关闭页面也不影响，结果自动保存在“我的文件”。' },
+        { title: '直观前后对比', body: '拖动滑块或并排查看，放大检查发丝、纹理和边缘。' },
         { title: '无可见水印', body: '导出干净的成品文件，可直接用于电商详情页、演示文稿与社媒发布。' },
         { title: '默认私密与自动清理', body: `上传内容私密存储，只用于你的本次处理，并${photoRetention}。` },
-        { title: '透明公平计费', body: subs ? '积分包永不过期，订阅随时可取消；处理失败时积分会自动退回余额。' : '积分永不过期；处理失败时积分会自动退回余额。' },
+        { title: '处理失败退还积分', body: subs ? '积分包永不过期，订阅随时可取消；处理失败时积分会自动退回余额。' : '积分永不过期；处理失败时积分会自动退回余额。' },
       ],
     },
     ideas: {
@@ -263,9 +307,9 @@ export function zh(s: S): Content {
     },
     pricing: {
       eyebrow: '价格',
-      title: subs ? `${b} 价格：按需购买积分包，或按月订阅` : `${b} 价格：一次购买，随时使用`,
-      subtitle: subs ? '积分包永不过期，低频使用无压力；高频用户可选择按月/按年订阅。' : '简单透明的积分包计费，无订阅、不过期。',
-      popular: '最受欢迎',
+      title: `${b} 价格方案`,
+      subtitle: subs ? '偶尔处理选积分包，积分永久有效。经常使用可以按月或按年订阅。' : '简单透明的积分包计费，无订阅、不过期。',
+      popular: '推荐方案',
       was: '原价',
       save: (percent: number) => `省 ${percent}%`,
       buy: '购买积分',
@@ -273,6 +317,7 @@ export function zh(s: S): Content {
       paused: '支付即将开放',
       pausedNote: '我们正在和支付合作方完成开通，暂时还不能购买，请稍后再来。',
       // 单积分价格按实际收费周期计算，四位小数为近似展示值。
+      imageCount: (n: number) => `${n} 张图片`,
       perCredit: (price: string) => `约 ${price} / 积分`,
       credits: (n: number) => `${n} 积分`,
       estimate: ({ count, unit }: { count: number; unit: PricingEstimate['unit'] }) => {
@@ -287,11 +332,21 @@ export function zh(s: S): Content {
       makes: (items: { videos: number; seconds: number }[]) => `可做 ${items.map((i) => `${i.videos} 条 ${i.seconds} 秒`).join('或 ')}视频`,
       bullets: ['积分永不过期', '支持全部处理模式', '无可见水印下载', '处理失败自动退积分'],
       note: '价格以美元计，税费由支付合作方在结账时计算。',
+      waffo: {
+        title: '安全支付',
+        preview: '模拟支付预览 · 不会实际扣款',
+        description: '你在 Waffo 的加密收银台直接付款。本站不会接收或保存完整银行卡号。',
+        encrypted: '支付信息加密传输',
+        cards: '卡信息由 Waffo 处理',
+        credits: '处理失败自动退还积分',
+        visa: 'VISA', mastercard: 'Mastercard', applePay: 'Apple Pay', googlePay: 'Google Pay',
+        availability: '支付方式因地区和设备而异，以收银台为准。',
+      },
       guide: `购买前先看：如何用 ${b} 获得最佳画质`,
       packages: {
         starter: { name: '入门包', tagline: '轻量体验，按需使用' },
-        party: { name: '进阶包', tagline: '适合日常批量处理' },
-        squad: { name: '团队包', tagline: '适合创作者与团队' },
+        party: { name: '标准包', tagline: '适合日常批量处理' },
+        squad: { name: '专业包', tagline: '适合创作者与团队' },
       } as Record<string, { name: string; tagline: string }>,
       plansTitle: '订阅',
       plansBody: '订阅期内每个月初发放积分，当月结束时作废。随时可以取消，当期结束前仍可正常使用。',
@@ -310,43 +365,55 @@ export function zh(s: S): Content {
     },
     faq: {
       title: '常见问题',
-      body: '还有疑问？我们会在一个工作日内回复。',
-      cta: '联系客服',
-      items: [
+      groups: [
         {
-          q: `${b} 是什么？`,
-          a: `${b} 是一款在线 AI 图片增强与高清放大工具，直接在浏览器里即可修复模糊与低分辨率照片。`,
-          guide: { article: 'trend', label: `了解 ${b} 的增强原理` },
+          title: '使用方法',
+          items: [
+            {
+              q: `${b} 是什么？`,
+              a: `${b} 是一款在线 AI 图片增强与高清放大工具，直接在浏览器里即可修复模糊与低分辨率照片。`,
+              guide: { article: 'trend', label: `如何选择增强或放大` },
+            },
+            {
+              q: '支持哪些格式的图片？',
+              a: `支持 ${uploadTypes}，单张不超过 ${uploadMb} MB。建议选择原文件，避免反复压缩或截屏。`,
+              guide: { article: 'howTo', label: `让 ${b} 输出更清晰的实用技巧` },
+            },
+            { q: '处理需要多久？', a: '大多数任务很快在云端队列中完成。你可以关闭页面，随时在“我的文件”里查看和下载结果。' },
+            { q: '手头没有图可以先试试吗？', a: '可以。拖动滑块查看演示不消耗积分。选用示例文件并提交处理时，按所选模式扣除积分。' },
+          ],
         },
         {
-          q: '支持哪些格式的图片？',
-          a: `支持 ${uploadTypes}，单张不超过 ${uploadMb} MB。人像、商品图和压缩截图都能获得明显清晰度提升。`,
-          guide: { article: 'howTo', label: `让 ${b} 输出更清晰的实用技巧` },
+          title: '积分与付款',
+          items: [
+            {
+              q: '积分怎么计算？',
+              a: subs
+                ? '积分包的积分永不过期；订阅积分每月发放，当月结束时作废。处理时优先扣除快到期的积分，失败会自动退回。'
+                : '积分按包购买，永不过期；处理失败会自动退回余额。',
+            },
+            ...(subs
+              ? [{ q: '怎么取消订阅？', a: '进入“我的账户 → 账单”，点击“取消续费”。之后不会再扣款，当期结束前套餐和积分仍可正常使用。' }]
+              : []),
+          ],
         },
-        { q: '处理需要多久？', a: '大多数任务很快在云端队列中完成。你可以关闭页面，随时在“我的文件”里查看和下载结果。' },
         {
-          q: '积分怎么计算？',
-          a: subs
-            ? '积分包的积分永不过期；订阅积分每月发放，当月结束时作废。处理时优先扣除快到期的积分，失败会自动退回。'
-            : '积分按包购买，永不过期；处理失败会自动退回余额。',
+          title: '文件隐私',
+          items: [
+            { q: '我上传的文件会怎么处理？', a: `上传内容私密保存，只用于你的本次处理，并${photoRetention}；结果文件${videoRetention}。注销账号会立即删除全部内容。` },
+          ],
         },
-        ...(subs
-          ? [{ q: '怎么取消订阅？', a: '进入“我的账户 → 账单”，点击“取消续费”。之后不会再扣款，当期结束前套餐和积分仍可正常使用。' }]
-          : []),
-        { q: '手头没有图可以先试试吗？', a: '可以。直接在工作台下方点击任意内置示例，即可装入示例文件并走一遍真实的上传与处理队列。' },
-        { q: '我上传的文件会怎么处理？', a: `上传内容私密保存，只用于你的本次处理，并${photoRetention}；结果文件${videoRetention}。注销账号会立即删除全部内容。` },
       ],
     },
     finalCta: {
-      title: `现在就用 ${b} 让图片焕然一新`,
-      body: '上传图片或点击内置示例，立刻体验清晰度提升。',
-      cta: '立即开始增强',
+      title: `让照片里的细节重新清晰`,
+      body: '上传自己的图片，或先用示例看看效果。',
+      cta: '回到工作台',
     },
     footer: {
-      statement: `${b} 是独立项目，与 ${s.trendPlatform} 及原视频创作者无任何关联。`,
+      statement: `在浏览器中提交文件，私密处理并随时查看进度。`,
       resources: '资源',
       legal: '法律',
-      contact: '联系我们',
       privacy: '隐私政策',
       terms: '服务条款',
       refund: '退款政策',
@@ -360,10 +427,11 @@ export function zh(s: S): Content {
     },
     support: { label: '帮助与支持' },
     feedback: {
+      desktopButton: 'Feedback',
       button: '反馈',
       eyebrow: '产品反馈',
       title: '发送反馈',
-      body: 'Bug、想法或一句话都行，每条都会有人看。',
+      body: '请描述你的问题或建议。账单问题请附上订单号，需要回复请留下邮箱。',
       typeLegend: '反馈类型',
       types: { idea: '建议', bug: 'Bug', praise: '好评', other: '其他' } as Record<string, string>,
       message: '你的留言',
@@ -376,8 +444,6 @@ export function zh(s: S): Content {
       sentBody: '每条留言都会有人看；留了邮箱的话，我们可能会回复你。',
       done: '完成',
       close: '关闭反馈窗口',
-      needReply: '账单或订单问题需要答复？',
-      contactLink: '联系客服',
     },
     consent: {
       title: '统计 Cookie',
@@ -414,17 +480,17 @@ export function zh(s: S): Content {
     },
     dashboard: {
       title: '我的账户',
-      tabs: { videos: '视频', billing: '账单', settings: '设置' },
+      tabs: { videos: '我的文件', billing: '账单', settings: '设置' },
       buyCredits: '购买积分',
-      newVideo: '新建视频',
-      empty: '还没有视频。到首页上传照片，制作你的第一条吧。',
+      newVideo: `新建任务`,
+      empty: `处理完成的文件会显示在这里。上传文件或使用示例，开始第一次处理。`,
       status: { queued: '排队中', processing: '生成中', succeeded: '已完成', failed: '失败', expired: '已过期', removed: '已下架' } as Record<string, string>,
       refundedNote: '积分已退回',
       delete: '删除',
-      confirmDelete: '确定永久删除这条视频吗？',
+      confirmDelete: `确定永久删除这个文件吗？`,
       download: '下载',
       seconds: (n: number) => `${n} 秒`,
-      expired: '已过期并删除',
+      expired: '文件已超过保留期限，已自动删除',
       removed: '因举报已下架',
       expiresOn: (date: string) => `保留至 ${date}`,
       share: '分享',
@@ -464,14 +530,13 @@ export function zh(s: S): Content {
         provider: '支付服务商',
         providers: { waffo: 'Waffo', dodo: 'Dodo Payments', stripe: 'Stripe', mock: '测试收银台' } as Record<string, string>,
         print: '打印',
-        invoiceNote: '付款由支付服务商作为销售方（Merchant of Record）处理，收据或税务发票由它通过邮件发送。找不到的话，请带上订单号联系客服。',
+        invoiceNote: '付款由支付服务商作为销售方（Merchant of Record）处理，收据或税务发票由它通过邮件发送。找不到的话，请通过反馈提交订单号和邮箱。',
         mockNote: '这是本地 mock 收银台产生的测试订单，没有实际扣款，也不会开具发票。',
-        unpaidNote: '这笔订单未支付成功。如果你确实被扣款了，请带上订单号联系客服。',
-        contact: '联系客服',
+        unpaidNote: '这笔订单未支付成功。如果你确实被扣款了，请通过反馈提交订单号和邮箱。',
       },
       reasons: {
         purchase: '购买积分',
-        generation: '生成视频',
+        generation: '处理文件',
         generation_refund: '生成失败退回',
         order_refund: '订单退款',
         admin_adjust: '客服调整',
@@ -506,10 +571,10 @@ export function zh(s: S): Content {
       memberSince: '注册时间',
       signOut: '退出登录',
       dataTitle: '我的数据',
-      dataBody: '下载一份 JSON，包含账号、订单、积分流水、上传、生成记录、留言和举报。不含视频文件，视频请在保留期内到个人中心下载。',
+      dataBody: '下载一份 JSON，包含账号、订单、积分流水、上传、生成记录、留言和举报。不含媒体文件，请在保留期内到个人中心下载。',
       dataButton: '导出我的数据',
       dangerTitle: '注销账号',
-      dangerBody: '将删除你上传的照片和生成的视频，并在所有设备退出登录。剩余积分作废；订单记录按财务要求保留。之后用同一邮箱重新注册，不再赠送注册积分。',
+      dangerBody: '将删除你上传的文件和处理结果，并在所有设备退出登录。剩余积分作废；订单记录按财务要求保留。之后用同一邮箱重新注册，不再赠送注册积分。',
       confirmLabel: '输入 DELETE 确认',
       deleteButton: '注销我的账号',
       redeemTitle: '兑换码',
@@ -529,7 +594,7 @@ export function zh(s: S): Content {
       failedTitle: '支付未完成',
       failedBody: '未产生扣款，你可以回到价格页重试。',
       added: (n: number) => `已为你的账户增加 ${n} 积分。`,
-      slowBody: '仍在等待支付商回调。积分到账后会自动显示；若一小时内仍未到账，请带上订单号联系客服。',
+      slowBody: '仍在等待支付商回调。积分到账后会自动显示；若一小时内仍未到账，请通过反馈提交订单号和邮箱。',
       orderId: '订单号',
       start: '开始制作',
       backToPricing: '返回价格页',
@@ -537,17 +602,6 @@ export function zh(s: S): Content {
       mockBody: '这是本地 mock 支付通道，不会产生任何扣款。',
       mockPay: '模拟支付成功',
       mockFail: '模拟支付失败',
-    },
-    contact: {
-      title: '联系我们',
-      body: `发送邮件至 ${s.supportEmail}，或填写下方表单。账单问题请附上订单号。`,
-      email: '你的邮箱',
-      topic: '主题',
-      topics: { general: '一般咨询', billing: '账单', bug: '问题反馈', partnership: '商务合作' } as Record<string, string>,
-      message: '留言内容',
-      send: '发送',
-      sent: '已收到，我们会尽快回复你。',
-      guides: `照片技巧和热潮背景，见 ${k} 指南`,
     },
     verify: {
       title: '验证视频',
@@ -568,7 +622,7 @@ export function zh(s: S): Content {
     },
     report: {
       title: '举报内容 / 申请下架',
-      body: `如果 ${b} 生成的视频未经你同意使用了你的形象、涉及未成年人、冒充他人或侵犯你的权利，请在这里告诉我们。每条举报都由人工审核，符合条件的内容会在 ${s.takedownSlaHours} 小时内下架，被下架的照片将无法再次上传。`,
+      body: `如果 ${b} 处理的内容未经你同意使用了你的形象、涉及未成年人、冒充他人或侵犯你的权利，请在这里告诉我们。每条举报都由人工审核，符合条件的内容会在 ${s.takedownSlaHours} 小时内下架，被下架的照片将无法再次上传。`,
       name: '你的全名',
       signature: '电子签名（输入你的全名）',
       email: '联系邮箱',
@@ -583,7 +637,7 @@ export function zh(s: S): Content {
         other: '其他',
       } as Record<string, string>,
       details: '补充说明（可选）',
-      isDepicted: '我是视频中的本人，或已获得本人授权代为举报。',
+      isDepicted: '我是内容中的本人，或已获得本人授权代为举报。',
       attest: '我善意地相信该内容是在未经当事人同意的情况下制作或传播的，并保证本举报中的信息真实准确。',
       submit: '提交举报',
       sent: (id: string) => `已收到举报，编号 ${id}。如需补充信息，我们会通过上面的邮箱联系你。`,
@@ -618,14 +672,14 @@ export function zh(s: S): Content {
       lastUpdated: '最后更新',
       aiGenerated: 'AI 生成',
       breadcrumb: '面包屑导航',
-      maintenance: '系统维护中，暂停生成新视频和购买，稍后恢复。已有的视频和积分不受影响。',
+      maintenance: '系统维护中，暂停生成新任务和购买，稍后恢复。已有的文件和积分不受影响。',
     },
     guides: {
-      nav: '指南',
-      title: `${k} 指南`,
-      metaTitle: `${k} AI 视频指南 – ${b}`,
-      description: `${k} 热潮的来龙去脉，以及用一张照片制作 ${k} AI 视频的完整指南：怎么选照片、选时长，生成和分享有哪些技巧。`,
-      intro: `了解 ${k} 热潮从何而来，学会用一张照片做出效果更好的 ${k} AI 视频。`,
+      nav: '指南（英文）',
+      copySection: '复制章节链接',
+      copyManually: '请手动复制章节地址',
+      ...guides.index,
+      tryNow: '立即试用',
       styleDemo: `看看 ${k} 的效果`,
       faqTitle: '常见问题',
       related: '相关指南',
@@ -633,18 +687,18 @@ export function zh(s: S): Content {
     },
     errors: {
       unauthorized: '请先登录。',
-      insufficient_credits: '积分不足以生成该时长。',
+      insufficient_credits: '积分不足以处理此次任务。',
       invalid_code: '兑换码无效或已过期。',
       code_used_up: '这个兑换码已被领完。',
       already_redeemed: '你已经兑换过这个码了。',
-      too_many_active_jobs: '你已有 3 个视频在生成中，请等待完成后再试。',
+      too_many_active_jobs: '你已有 3 个任务在处理中，请等待完成后再试。',
       maintenance: '系统维护中，请稍后再试。',
       checkout_paused: '支付暂未开放，请稍后再来。',
       daily_limit: '今天的生成名额已满，请明天再试，本次没有扣积分。',
       rate_limited: '请求过于频繁，请稍后再试。',
       file_too_large: `文件超过 ${uploadMb} MB。`,
       media_too_long: s.tool.input.maxDurationSeconds
-        ? `文件时长超过 ${Math.round(s.tool.input.maxDurationSeconds / 60)} 分钟上限。`
+        ? `文件时长超过 ${s.tool.input.maxDurationSeconds} 秒上限。`
         : '文件时长超出上限。',
       photo_too_small: `图片尺寸太小，请换一张短边至少 ${s.tool.input.imageConstraints?.minSide ?? s.upload.minSide} 像素的图片。`,
       photo_bad_ratio: `图片比例过窄或过扁，请换一张长边不超过短边 ${s.tool.input.imageConstraints?.maxRatio ?? s.upload.maxRatio} 倍的图片。`,
@@ -665,7 +719,7 @@ export function zh(s: S): Content {
       email_signin_unavailable: '邮箱登录暂时不可用，请使用 Google 登录。',
       email_send_failed: '邮件发送失败，请稍后再试。',
       invalid_message: '留言长度需在 10 到 5000 字之间。',
-      generation_in_progress: '该视频仍在生成中。',
+      generation_in_progress: '该文件仍在处理中。',
       google_not_configured: '尚未配置 Google 登录。',
       oauth_state: '登录已过期，请重试。',
       oauth_failed: 'Google 登录失败，请重试。',
@@ -677,14 +731,14 @@ export function zh(s: S): Content {
       captcha_failed: '人机验证未通过，请重试。',
       captcha_unavailable: '验证服务暂不可用，请重试。',
       captcha_not_configured: `验证暂不可用，请改为发送邮件至 ${s.supportEmail}。`,
-      media_expired: '该视频已过期并被删除。',
+      media_expired: '该文件已过期并被删除。',
       subscription_exists: '你已有生效中的订阅，可在“我的账户 → 账单”管理。',
       subscription_active: '注销账号前，请先在“账单”页取消订阅续费。',
       subscription_not_found: '没有找到生效中的订阅。',
       subscription_resume_in_portal: '请在“管理付款”里恢复订阅。',
       subscription_portal_unsupported: '这个订阅暂不支持在线管理付款，请联系客服。',
       subscription_cancel_unsupported: '这个订阅无法在这里取消，请联系客服。',
-      media_removed: '该视频因举报已被下架。',
+      media_removed: '该文件因举报已被下架。',
       share_rejected: '这条视频没有通过内容审核，不能公开分享。',
       invalid_report: '请填写所有必填项、签名并勾选声明。',
       consent_required: '请先勾选同意框再生成。',
@@ -700,9 +754,9 @@ export function zh(s: S): Content {
       privacy: {
         title: '隐私政策',
         sections: [
-          { h: '我们收集哪些信息', p: [`使用 Google 登录时，我们从 Google 获取你的姓名、邮箱和头像；使用邮箱验证码登录时，我们只获取你的邮箱地址。制作视频时，我们保存你上传的照片和生成的视频。支付信息由支付合作方处理，${b} 不会接触你的卡号。`] },
-          { h: '我们如何使用', p: ['照片仅用于生成你请求的视频。邮箱用于账户运营、发送收据和服务通知（例如视频生成完成、你提交的举报已处理）以及回复客服请求。我们不发送营销邮件。我们不出售个人数据，也不会用你的照片训练模型。'] },
-          { h: '存储与保留', p: [`文件加密存储在我们的基础设施服务商处。上传的照片${photoRetention}，生成的视频${videoRetention}；你也可以提前删除它们或注销账号。订单与支付记录按税务和财务要求保留。注销账号后，我们只保留邮箱地址的单向哈希，用于防止同一邮箱重复领取注册赠送。`, '登录或买积分前选的照片只保存在你的浏览器里，开始生成后或 24 小时后删除。手机扫码传的照片会经过我们的服务器中转：传到电脑后立即删除，最长保留 1 小时。'] },
+          { h: '我们收集哪些信息', p: [`使用 Google 登录时，我们从 Google 获取你的姓名、邮箱和头像；使用邮箱验证码登录时，我们只获取你的邮箱地址。处理文件时，我们保存你上传的文件和处理结果。支付信息由支付合作方处理，${b} 不会接触你的卡号。`] },
+          { h: '我们如何使用', p: ['上传文件仅用于完成你请求的处理。邮箱用于账户运营、发送收据和服务通知（例如你提交的举报已处理）以及回复客服请求。我们不发送营销邮件。我们不出售个人数据，也不会用你的照片训练模型。'] },
+          { h: '存储与保留', p: [`文件加密存储在我们的基础设施服务商处。上传的文件${photoRetention}，处理结果${videoRetention}；你也可以提前删除它们或注销账号。订单与支付记录按税务和财务要求保留。注销账号后，我们只保留邮箱地址的单向哈希，用于防止同一邮箱重复领取注册赠送。`, '登录或买积分前选的照片只保存在你的浏览器里，开始生成后或 24 小时后删除。手机扫码传的照片会经过我们的服务器中转：传到电脑后立即删除，最长保留 1 小时。'] },
           { h: '安全检查', p: ['照片在使用前可能经过自动内容安全分类器检查，结果只用于执行内容规则，不作他用。公开表单使用防机器人服务保护，该服务可能处理你的 IP 地址和浏览器信号。生成的视频也可能经过同样的检查：交付前会从视频中截取几帧静态画面发给分类器，未通过的视频不会交付，积分会退回。'] },
           {
             h: 'Cookie 与统计',
@@ -729,7 +783,7 @@ export function zh(s: S): Content {
                 : '',
             ].filter(Boolean),
           },
-          ...(s.share.enabled
+          ...(s.share.enabled && s.tool.outputKind === 'video'
             ? [
                 {
                   h: '分享的视频',
@@ -741,15 +795,15 @@ export function zh(s: S): Content {
             : []),
           { h: '服务提供方', p: [`我们只使用少量数据处理方：云托管、存储与邮件发送、仅为你的请求处理照片的 AI 渲染服务、内容安全分类服务，以及作为记录商户（Merchant of Record）的支付服务${ga4Id || cfBeaconToken || umamiWebsiteId || clarityId ? '；另有上文所述的统计服务' : ''}。`] },
           { h: '儿童', p: [`${b} 不面向 13 岁以下儿童，并要求用户年满 18 岁。我们不会有意收集 13 岁以下儿童的个人信息；一旦发现已收集，会立即删除。如果你认为有儿童向我们提供了个人信息，请发送邮件至 ${s.supportEmail}。`] },
-          { h: '你的权利', p: [`你可以随时下载或删除视频，也可以在“设置”中导出个人数据（JSON）或注销账号。其他隐私请求请发送邮件至 ${s.supportEmail}。`] },
+          { h: '你的权利', p: [`你可以随时下载或删除文件，也可以在“设置”中导出个人数据（JSON）或注销账号。其他隐私请求请发送邮件至 ${s.supportEmail}。`] },
         ],
       },
       terms: {
         title: '服务条款',
         sections: [
-          { h: '使用服务', p: [`${b} 让你通过一张照片制作 AI 短视频。你必须年满 18 周岁（或所在地法定成年年龄）才能使用。`] },
+          { h: '使用服务', p: [`${b} 让你使用 AI 处理文件。你必须年满 18 周岁（或所在地法定成年年龄）才能使用。`] },
           { h: '内容与授权', p: ['只能上传你本人或已获得许可的成年人的照片。禁止上传未成年人、明星或公众人物的照片，禁止利用本服务骚扰、冒充或欺骗他人。我们有权删除违规内容并关闭相关账号。'] },
-          { h: '生成的视频', p: [`你可以将生成的视频用于个人和社交媒体用途。AI 输出可能存在瑕疵，分享前请先检查。视频带有“AI 生成”标识：分享时请保留标识并注明为 AI 生成，不得冒充真实事件的录像。${s.aiMetadata.enabled ? '每个视频文件里还带有机器可读的 AI 元数据（XMP 标识，包含生成方、模型、创建时间和视频 ID，不含任何个人信息），你可以在“验证视频”页检查文件。' : ''}`] },
+          s.tool.outputKind !== 'video' ? { h: '处理结果', p: ['你可以将结果用于个人和社交媒体用途。请在分享前核对 AI 输出，保留 AI 标识并注明使用了 AI，不得将生成内容冒充真实事件的记录。'] } : { h: '生成的视频', p: [`你可以将生成的视频用于个人和社交媒体用途。AI 输出可能存在瑕疵，分享前请先检查。视频带有“AI 生成”标识：分享时请保留标识并注明为 AI 生成，不得冒充真实事件的录像。${s.aiMetadata.enabled ? '每个视频文件里还带有机器可读的 AI 元数据（XMP 标识，包含生成方、模型、创建时间和视频 ID，不含任何个人信息），你可以在“验证视频”页检查文件。' : ''}`] },
           { h: '举报与下架', p: [`任何人都可以通过举报页面提交举报。我们会在 ${s.takedownSlaHours} 小时内审核，并下架违反本条款或侵犯他人权利的内容；被下架的照片将无法再次上传。严重或多次违规的账号可能被关闭，已使用的积分不予退还。`] },
           {
             h: '积分与支付',
@@ -767,7 +821,7 @@ export function zh(s: S): Content {
       refund: {
         title: '退款政策',
         sections: [
-          { h: '生成失败', p: ['视频生成失败时，积分会自动退回你的余额，无需任何操作。'] },
+          { h: '生成失败', p: ['文件处理失败时，积分会自动退回你的余额，无需任何操作。'] },
           { h: '未使用的积分', p: [`购买后 14 天内且积分包未被使用，可申请退款。请发送邮件至 ${s.supportEmail} 并附上订单号。`] },
           ...(subs
             ? [
@@ -780,40 +834,31 @@ export function zh(s: S): Content {
                 },
               ]
             : []),
-          { h: '质量问题', p: ['如果成片明显损坏（例如文件损坏或人脸缺失），请带上视频 ID 联系我们，审核后会退还对应积分。'] },
+          { h: '质量问题', p: ['如果处理结果明显损坏（例如文件损坏或人脸缺失），请带上任务 ID 联系我们，审核后会退还对应积分。'] },
           { h: '退款方式', p: ['审核通过的退款将经由支付合作方原路退回，到账可能需要 5–10 个工作日。'] },
         ],
       },
     },
     articles: {
-      trend: {
-        title: `${k} 热潮是什么？`,
-        description: `${k} 视频从哪里来、为什么会火，以及如何用 AI 版的自己加入这波热潮。`,
-        intro: `${k} 是一段竖屏短舞蹈视频，后来变成了一个“模板”：大家按同样的节奏逐拍复刻，再发布自己的版本。`,
-        sections: [
-          { h: '为什么会火', p: ['舞蹈很短，节奏一听就能认出来，镜头简单，表演者始终是焦点。所以每个新版本都像是同一个梗的新演绎。'] },
-          { h: '大家怎么参与', p: ['有人学会舞步后自己拍；也有人用 AI 把自己放进原片，不用拍摄就能保留原版的节奏和运镜。'] },
-          { h: '用 AI 来做', p: [`在 ${b} 上传一张照片，就能得到一段由你表演的竖屏视频。可选短版高光或完整版，生成后直接分享。`] },
-        ],
-      },
+      ...guides.articles,
       howTo: {
-        title: `如何制作 ${k} AI 视频`,
-        description: `从选照片、选择时长到下载成片，手把手教你用一张照片制作自己的 ${k} AI 视频，附拍照技巧。`,
-        intro: `大约五分钟就能做出你的 ${k} 视频。下面是完整流程和让效果更好的小技巧。`,
+        navTitle: '如何放大图片',
+        title: `如何用 ${k} 放大图片`,
+        description: `使用 ${b} 为网页或打印准备图片，从挑选原图、选择模式和检查积分消耗，到对比细节和下载处理结果。`,
+        intro: '上传原图，选择 4 倍高清放大，确认积分后开始处理。下载前放大检查文字和边缘。',
+        coverAlt: '耳机的皮革纹理与金属边缘',
         sections: [
-          { h: '1. 选一张合适的照片', p: ['选近期拍摄、清晰、单人且正视镜头的照片，自然光最佳。避免墨镜、遮脸的帽子和美颜滤镜。'] },
-          {
-            h: '2. 上传并选择时长',
-            p: ['登录后把照片拖进生成器并选择时长。短片生成更快、积分更少；完整版覆盖整段舞蹈。'],
-            table: { head: ['时长', '积分'], rows: s.durations.map((d) => [`${d.seconds} 秒`, String(d.credits)]) },
-          },
-          { h: '3. 确认授权并生成', p: ['勾选授权确认，表明照片是你本人或已获许可，然后开始生成。生成期间可以离开页面。'] },
-          { h: '4. 下载并分享', p: ['生成完成后，在生成器或“我的视频”中下载 MP4，发布到任意平台。'] },
+          { h: '1. 选择原图', p: ['优先使用原文件，尽量避免截图或反复压缩的图片。'] },
+          { h: '2. 选择模式', p: ['根据需要选择处理方式，提交前核对积分。'],
+            links: [{ article: 'trend', label: '对比增强与放大的适用场景' }],
+            table: { head: ['处理模式', '积分'], rows: s.tool.modes.map((m) => [toolModes[m.id].name, m.billing.type === 'fixed' ? String(m.billing.credits)
+              : m.billing.type === 'per_minute' ? minuteRate(m.billing.creditsPerMinute, Math.max(m.billing.creditsPerMinute, m.billing.minCredits ?? 0))
+              : m.billing.tiers.map((tier) => `${tier.id} · ${tier.credits}`).join(' / ')]) } },
+          { h: '3. 对比并下载', p: ['放大检查边缘和文字。在“我的文件”标注的到期时间前下载结果。'] },
         ],
         faq: [
-          { q: `制作一条 ${k} AI 视频要多久？`, a: '大多数视频在 2–8 分钟内完成，取决于时长和排队情况。生成期间可以关闭页面，完成后在“我的视频”查看。' },
-          { q: '一条视频要多少积分？', a: `每秒视频消耗 1 积分，所以${s.durations.map((d) => `${d.seconds} 秒需要 ${d.credits} 积分`).join('，')}。生成失败会自动退回积分。` },
-          { q: '什么样的照片效果最好？', a: '近期拍摄、清晰、单人、正对镜头且光线均匀的照片。避免墨镜、遮脸的帽子和美颜滤镜。' },
+          { q: '处理时可以离开页面吗？', a: '可以。进入“我的文件”即可查看进度或下载结果。' },
+          { q: '处理失败后积分会退回吗？', a: '任务失败后，积分会自动退回你的余额。' },
         ],
       },
     },

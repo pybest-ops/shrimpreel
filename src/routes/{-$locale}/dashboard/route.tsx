@@ -1,4 +1,4 @@
-import { Outlet, createFileRoute, useRouterState } from '@tanstack/react-router'
+import { Link, Outlet, createFileRoute, useRouterState } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { LocalLink, Spinner } from '#/components/ui'
 import { getContent, localeFromParam, stripLocale, useContent, useLocalePath } from '#/lib/i18n'
@@ -47,9 +47,9 @@ function DashboardLayout() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-4xl">{d.title}</h1>
-          <p className="mt-1 text-sm text-muted">{user.email}</p>
+          <p className="mt-1 text-sm wrap-anywhere text-muted">{user.email}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="chip font-semibold" data-testid="dashboard-credits">
             {c.nav.credits(user.credits)}
           </span>
@@ -61,19 +61,21 @@ function DashboardLayout() {
           </a>
         </div>
       </div>
-      <nav className="mt-8 flex gap-6 border-b border-line">
+      <nav className="account-tabs mt-8 flex gap-6 border-b border-line">
         {tabs.map((tab) => {
           const path = current.replace(/\/$/, '')
           // 订单详情归在“账单”标签下
           const active = path === tab.to || (tab.to === '/dashboard/billing' && path.startsWith('/dashboard/orders/'))
           return (
-            <LocalLink
+            <Link
+              activeOptions={{ exact: true }}
+              aria-current={active ? 'page' : undefined}
               key={tab.to}
-              to={tab.to}
+              to={lp(tab.to) as never}
               className={`-mb-px border-b-2 pb-3 text-sm font-medium ${active ? 'border-fg text-fg' : 'border-transparent text-muted hover:text-fg'}`}
             >
               {tab.label}
-            </LocalLink>
+            </Link>
           )
         })}
       </nav>

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
+import { site } from '#/config/site'
 import { seoRoutes } from '#/server/seo'
 
 type Config = Record<string, unknown> & { name: string; vars: Record<string, string> }
@@ -68,6 +69,23 @@ describe.skipIf(!hasStaging)('wrangler.staging.jsonc', () => {
 
 describe('robots.txt', () => {
   const robots = async (APP_ENV: string) => (await seoRoutes.request('/robots.txt', {}, { APP_ENV } as unknown as Env)).text()
+
+  it('正式站可以单独禁止 GPTBot，搜索仍可访问公开页', async () => {
+    // 测试后恢复子站原有的训练抓取偏好。
+    const seo = site.seo as { blockGPTBot: boolean }
+    const previous = seo.blockGPTBot
+    try {
+      seo.blockGPTBot = true
+      const text = await robots('production')
+      expect(text).toContain('User-agent: *\nAllow: /\nDisallow: /api/')
+      expect(text).toContain('User-agent: GPTBot\nDisallow: /\n')
+      expect(await robots('staging')).toBe('User-agent: *\nDisallow: /\n')
+      seo.blockGPTBot = false
+      expect(await robots('production')).not.toContain('GPTBot')
+    } finally {
+      seo.blockGPTBot = previous
+    }
+  })
 
   it('只有 production 允许抓取，staging 与正式站内容相同，必须整体禁止', async () => {
     expect(await robots('production')).toMatch(/^Allow: \/$/m)

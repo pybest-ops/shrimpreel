@@ -63,7 +63,7 @@ function BillingPage() {
   if (!orders.items || !ledger.items) return <Spinner className="size-5" />
 
   return (
-    <div className="grid gap-10 lg:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-2">
       <SubscriptionCard />
       {expiring.length ? (
         <div className="card p-4 text-sm lg:col-span-2" data-testid="credits-expiring">
@@ -73,7 +73,7 @@ function BillingPage() {
           <p className="mt-1 text-muted">{b.expiringHint}</p>
         </div>
       ) : null}
-      <section>
+      <section className="min-w-0">
         <h2 className="mb-4 font-display text-2xl">{b.orders}</h2>
         {orders.items.length ? (
           <div className="card overflow-x-auto">
@@ -121,7 +121,7 @@ function BillingPage() {
         )}
         <LoadMore list={orders} label={b.loadMore} testId="orders-load-more" />
       </section>
-      <section>
+      <section className="min-w-0">
         <h2 className="mb-4 font-display text-2xl">{b.ledger}</h2>
         {ledger.items.length ? (
           <div className="card overflow-x-auto">

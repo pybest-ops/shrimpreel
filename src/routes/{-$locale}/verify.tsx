@@ -1,3 +1,4 @@
+import { ScanLine } from 'lucide-react'
 import { createFileRoute, notFound, useHydrated } from '@tanstack/react-router'
 import { CircleCheck, CircleHelp, ShieldQuestion } from 'lucide-react'
 import { useEffect, useState, type ChangeEvent } from 'react'
@@ -79,7 +80,8 @@ function VerifyPage() {
   }
 
   return (
-    <div className="container-page max-w-2xl py-16">
+    <div className="support-page container-page max-w-2xl py-16">
+      <span className="page-symbol"><ScanLine /></span>
       <h1 className="font-display text-5xl">{t.title}</h1>
       <p className="mt-4 text-muted">{t.body}</p>
       <div className="card mt-10 space-y-4 p-6">

@@ -1,7 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { site } from '#/config/site'
 import { XMP_UUID_HEX, parseXmpAiInfo, scanTopLevelBoxes } from '#/lib/xmp'
-import { ORIGIN, buyPackage, credits, devLogin, durationCredits, json, ledger, post, uniqueEmail, uploadPhoto } from './helpers'
+import { isolateCreditSources, ORIGIN, buyPackage, credits, devLogin, durationCredits, json, ledger, post, uniqueEmail, uploadPhoto } from './helpers'
+
+isolateCreditSources()
 
 type Generation = { id: string; status: string; videoUrl: string | null; errorCode: string | null; refunded: boolean }
 

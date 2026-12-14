@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, type APIRequestContext, type APIResponse } from '@playwright/test'
+import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test'
 import { defaultStyle, site } from '../../src/config/site'
 import { en } from '../../src/content/en'
 import { zh } from '../../src/content/zh'
@@ -98,4 +98,24 @@ export function yearlySavingPercent(yearly: { credits: number; priceCents: numbe
   if (!monthly) return null
   const percent = Math.round((1 - yearly.priceCents / (monthly.priceCents * 12)) * 100)
   return percent > 0 ? percent : null
+}
+
+// 只测试指定购买、退款或赠送批次时，用后台现有开关隔离注册赠送。套件串行执行，结束恢复原设置
+export function isolateCreditSources() {
+  let admin: APIRequestContext
+  let original: number
+  test.beforeAll(async ({ playwright }) => {
+    admin = await playwright.request.newContext({ baseURL: ORIGIN })
+    await devLogin(admin, 'admin@example.com')
+    const current = await json<{ values: { signupBonusCredits: number } }>(admin.get('/api/admin/settings'))
+    original = current.values.signupBonusCredits
+    if (original) await json(post(admin, '/api/admin/settings', { values: { signupBonusCredits: 0 } }))
+  })
+  test.afterAll(async () => {
+    try {
+      if (original) await json(post(admin, '/api/admin/settings', { values: { signupBonusCredits: original } }))
+    } finally {
+      await admin?.dispose()
+    }
+  })
 }

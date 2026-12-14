@@ -1,6 +1,8 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { site } from '../../src/config/site'
-import { ORIGIN, buyPackage, content, credits, devLogin, json, ledger, pkg, post, uniqueEmail } from './helpers'
+import { isolateCreditSources, ORIGIN, buyPackage, content, credits, devLogin, json, ledger, pkg, post, uniqueEmail } from './helpers'
+
+isolateCreditSources()
 
 type Referral = { enabled: true; code: string; url: string; rewardCredits: number; invited: number; rewarded: number; credits: number }
 type Recent = { inviteeId: string; inviterId: string; status: string; rejectReason: string | null; orderId: string | null; credits: number | null }

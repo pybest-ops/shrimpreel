@@ -6,13 +6,13 @@ import { api, errorCode } from '#/lib/api'
 import { useContent } from '#/lib/i18n'
 import { useSession } from '#/lib/session'
 import { Turnstile } from './Turnstile'
-import { ErrorText, LocalLink, Spinner } from './ui'
+import { ErrorText, Spinner } from './ui'
 
 const TYPES = ['idea', 'bug', 'praise', 'other'] as const
 const MAX_MESSAGE = 2000
 
-// 右下角“反馈”浮窗，挂在语言布局里，每个公开页面都有；提交到 POST /api/feedback（服务端和联系表单共用 contact_messages）。
-// 不记住上一次的内容：每次打开都是空表单。配了 Turnstile 时和联系表单一样要过人机校验。
+// 右下角“反馈”浮窗，挂在语言布局里，每个公开页面都有；提交到 POST /api/feedback。
+// 不记住上一次的内容：每次打开都是空表单。配了 Turnstile 时要过人机校验。
 // 只在水合后渲染，避免点了没反应的按钮
 export function FeedbackWidget() {
   const t = useContent().feedback
@@ -28,7 +28,8 @@ export function FeedbackWidget() {
         className="fixed right-5 bottom-5 z-30 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-ink-fg shadow-lg transition hover:scale-105 max-sm:right-4 max-sm:bottom-4 max-sm:px-4 max-sm:py-2.5"
       >
         <MessageCircle className="size-5" aria-hidden />
-        {t.button}
+        <span className="max-[901px]:hidden">{t.desktopButton}</span>
+        <span className="min-[901px]:hidden">{t.button}</span>
       </button>
       {open ? <FeedbackDialog onClose={() => setOpen(false)} /> : null}
     </>
@@ -158,12 +159,6 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
             <button type="submit" className="btn-primary w-full" data-testid="feedback-send" disabled={state === 'sending' || message.trim().length < 3 || Boolean(siteKey && !token)}>
               {state === 'sending' ? <Spinner /> : null} {t.send}
             </button>
-            <p className="text-center text-xs text-muted">
-              {t.needReply}{' '}
-              <LocalLink to="/contact" className="underline hover:text-fg" onClick={onClose}>
-                {t.contactLink}
-              </LocalLink>
-            </p>
           </form>
         )}
       </div>

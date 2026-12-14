@@ -1,12 +1,79 @@
-# SEO 审计与关键词规划（2026-10-20）
+# Ship Site 2.1 母模板配置与验收
 
-## 结论
+母模板保留普通指南和工具落地页各一篇。子站按需替换内容，无需改路由或复制工作台组件。
 
-模板的 SSR 输出现在满足基础 SEO 的全部硬性要求：每页一个 H1、title 不超过 60、canonical/hreflang 自指一致、首页与文章有完整 JSON-LD、sitemap 带 lastmod、尾斜杠 301、非公开页 noindex。上新词时只改 `src/config/site.ts` 和两份文案，结构化数据、sitemap、canonical 全部自动跟随。
+## 菜单和目录
 
-`npm run seo:check` 把这些规则固化成脚本，`tests/e2e/seo.spec.ts` 在 e2e 里强制执行，模板改坏会直接失败。
+工具按工作台的推荐顺序展示，工具下拉菜单每组最多展示四项。页脚每个内容栏目最多展示三项，最后一项链接到完整目录。价格入口放在产品列。免费工具、场景、对比和指南没有内容时，目录返回 404，导航、页脚、站点地图和 `llms.txt` 同时省略对应入口。
 
-剩下需要人工完成的事：每个新词都要重写趋势文案（不能只换关键词），以及上线后在 Search Console 验证并提交 sitemap。
+| 入口 | 配置 | 详情地址 |
+| --- | --- | --- |
+| `/tools`、`/free-tools` | `site.tool.modes` 或视频站的 `site.styles`，可填 `slug` | `/<slug>` 和 `/zh/<slug>`，未填则回首页预选工具 |
+| `/use-cases` | `site.articles` 中设置 `section: 'use-cases'` | `/use-cases/<slug>`，只发布英文 |
+| `/compare` | `site.articles` 中设置 `section: 'compare'` | `/compare/<slug>`，只发布英文 |
+| `/guides` | `site.articles` 中省略 `section` | 普通文章用 `/guides/<slug>`，工具教程沿用原一级地址 |
+
+免费工具所有可选档位的费用均为零。按分钟计费时，单价和最低消费也都必须为零。免费工具仍沿用登录流程。工具调整计费后保持原网址，菜单重新分组。独立工作台只允许使用对应工具，旧草稿不会把免费操作切换为收费操作。
+
+场景和对比页在 `src/content/guides.ts` 写英文正文，可用 `navTitle` 指定菜单短标题。用 `modeId` 或 `style` 关联具体工具，首尾按钮优先打开该工具的独立工作台。不要同时配置 `landing: true`。例如，为图片放大工具新增一篇场景页时，在 `site.articles` 添加以下记录，并在英文正文中添加同名的 `printPhotos`。
+
+```ts
+{ key: 'printPhotos', slug: 'upscale-for-print', publishedAt: '2026-12-14',
+  updatedAt: '2026-12-14', section: 'use-cases', modeId: 'upscale-4x' }
+```
+
+## 新增或替换指南
+
+`/guides` 和 `/guides/<slug>` 只发布英文，不提供语言切换，也不输出 `hreflang`。中文页面直接链接到英文指南。旧普通文章地址 `/<slug>`、`/zh/<slug>` 和带中文前缀的指南路径会 301 到对应的英文地址。工具落地页保留 `/<slug>` 和 `/zh/<slug>`。
+
+1. 在 `site.articles` 填写稳定的 `key`、唯一的 `slug`、`publishedAt` 和 `updatedAt`。文章正文、首页入口和内链通过键查找网址。改名后已有站外链接如需保留，请另行安排重定向。
+2. 普通指南只在 `src/content/guides.ts` 写英文，`index` 是列表介绍，`articles` 是文章。工具落地页在 `en.ts` 和 `zh.ts` 各写一份。每篇填写标题、描述、`intro` 和 `sections`。引言第一句回答标题，条件或限制紧随其后。`seoTitle` 可覆盖搜索标题。`cover` 填公开图片路径，`coverSize` 用真实宽高，`coverAlt` 按语言说明画面。未指定尺寸沿用默认分享图尺寸。
+3. 每个小节的 `h` 生成锚点，`p` 支持多个段落。`links` 按文章键链接到英文指南或当前语言的工具落地页。四节起自动生成目录，移动端可以展开。复制链接不携带页面查询参数。`related` 指定文末顺序，省略时按更新时间推荐，最多三篇。空数组可关闭推荐。删除文章时同步移除所有文案中的引用。
+4. 图片、音频用有效的 `modeId` 预选工具。视频用 `style`。详情页不加载生成器。摘要后和文末各有一个入口，都直达当前语言首页的 `#create`，例如 `/?mode=upscale-4x#create`、`/zh?mode=upscale-4x#create`。未绑定工具的指南直接指向 `/#create`。仅旧站绑定风格时保留兼容逻辑。默认优先恢复草稿，明确预选免费工具时只恢复该工具的草稿。无效落地配置按普通文章渲染且自检报错。`showSteps: false` 只关闭通用步骤，保留正文和回到工具的按钮。
+
+```ts
+// 文章配置中的图片工具入口
+{ key: 'howTo', slug: 'how-to-upscale-images-with-ai', publishedAt: '2026-10-20',
+  updatedAt: '2026-12-13', landing: true, modeId: 'upscale-4x', showSteps: false,
+  cover: '/demo/product.jpg', coverSize: { width: 1536, height: 1024 } }
+
+// 另一篇文章的 sections 中引用此入口
+{ h: '图片太小怎么办？', p: ['按目标尺寸选择放大倍率。'],
+  links: [{ article: 'howTo', label: '查看放大步骤' }] }
+```
+
+### 章节媒体与表格
+
+所有媒体填写 `src`、`alt` 和 `caption`，可附 `summary` 说明结果、限制或音视频内容。仅使用有权公开的资源。`table` 的 `head` 和 `rows` 对应表头和行。`faq` 按问题和答案自动生成可见内容和结构化数据。
+
+| media 中的 type | 额外字段 |
+| --- | --- |
+| image | width、height |
+| compare | beforeSrc、beforeAlt、width、height。src 和 alt 用于处理后画面 |
+| audio | 可在 summary 提供文字摘要或转录 |
+| video | poster、width、height。可提供 captions 对象，含 VTT 文件 src、语言 lang 和 label。填写真实 uploadedAt 后才为该片段输出视频信息 |
+
+## 公开信息的来源
+
+- `site.seo.pageUpdatedAt` 使用无语言前缀的路径，如 `/pricing`、`/privacy-policy`。未单独登记时站点地图沿用 `site.seo.updatedAt`。指南目录取自身和文章的最近日期。只在实质变动时更新。
+- `/llms.txt` 复用英文介绍、FAQ、计费配置和公开入口。新站要同步更新与产品相关的正文，不能仅换模式标识。正文不可确认的登录、赠送或水印承诺不要加入摘要。额外事实写在 `site.seo.llmsFacts`，缓存一小时。
+- 文件时长上限以秒录入。整分钟用分钟展示，其余保留秒数。按分钟计费向上取整并应用最低消费，档位逐个列出。关闭订阅后检查机器可读报价和可见页面。`llms.txt` 是辅助入口，不代表已被 AI 引用。
+
+## 子站上线检查
+
+运行 `npm run seo:check`，默认检查本地 3000 端口。使用 `-- --base http://127.0.0.1:3410` 可指定本地服务。检查报告位于 `.tmp/seo-check/`。错误阻断验收，警告逐条判断，人工审阅首段和正文链接是否有用。报告中的字数建议不作为排名规则。
+
+正式站使用 `npm run seo:check -- --base https://<域名> --production`。确认正式域名和邮箱、政策日期、真实封面尺寸、索引开关、站点地图和中英文规范地址。无需为验收解除开发和预发环境的抓取限制。
+
+| 检查 | 验收方法 |
+| --- | --- |
+| Googlebot、Bingbot、OAI-SearchBot | 分别核实正式域名的 robots 适用规则、CDN 防火墙与确认来源的日志，检查公开页面的状态和正文，排除验证挑战。不要靠伪造 User-Agent 证明可访问 |
+| 搜索与训练 | OAI-SearchBot 用于搜索。将 `site.seo.blockGPTBot` 设为 `true` 后，正式站仅对 GPTBot 增加整站禁止规则。默认 `false` 沿用通用组。此选项不控制其他训练爬虫。私有文件仍由访问权限保护 |
+| 数据 | 复用现有来源识别和统计授权。AI 来源访问看真实点击，引用看固定问题的实际回答与本站出处。单独记录产品、语言、问题和日期，不用流量估算引用率 |
+
+## 历史记录（2026-10-20）
+
+以下为原视频模板当时的页面和检查基线，当前验收以上述规则为准。
 
 ## 关键词规划
 
@@ -15,8 +82,8 @@
 | 搜索意图 | 示例查询 | 落地位置 | 关键词出现处 |
 | --- | --- | --- | --- |
 | 交易型（主词） | `{keyword} AI`、`{keyword} AI video generator` | 首页 `/` | title 开头、H1、meta description、hero 首段、og:title |
-| 信息型 | `what is {keyword}`、`{keyword} trend` | 首页 What is 区块 + 文章 `/{slug}-ai-trend` | H2 `What is {keyword}?`、文章 title/H1 |
-| 教程型 | `how to make {keyword} video` | 首页 How it works 区块 + 文章 `/how-to-make-{slug}-ai-video` | H2 `How to make a {keyword} AI video in 3 steps`、文章 title/H1 |
+| 信息型 | `what is {keyword}`、`{keyword} trend` | 首页 What is 区块 + 文章 `/guides/{slug}-ai-trend` | H2 `What is {keyword}?`、文章 title/H1 |
+| 教程型 | `how to make {keyword} video` | 首页 How it works 区块 + 工具落地页 `/how-to-make-{slug}-ai-video` | H2 `How to make a {keyword} AI video in 3 steps`、文章 title/H1 |
 | 商业比较 | `{keyword} AI price` | `/pricing` | title、BreadcrumbList |
 
 - 长尾词写在 `site.seo.secondaryKeywords`，seo-check 检查英文首页正文是否自然覆盖。不输出 `<meta name="keywords">`（Google 不使用）。
@@ -37,7 +104,7 @@
 | 8 | FAQ | H2 + FAQPage JSON-LD | 长尾问题 |
 | 9 | Final CTA | H2 | 收尾转化 |
 
-HowTo 富结果 Google 已下线，所以三步流程只用语义化有序列表，不输出 HowTo JSON-LD。FAQ 富结果目前只对权威政府/医疗站展示，保留 FAQPage 是为了让搜索引擎和 AI 摘要理解问答内容（[Google 公告](https://developers.google.com/search/blog/2023/08/howto-faq-changes)）。
+HowTo 富结果 Google 已下线，所以三步流程只用语义化有序列表，不输出 HowTo JSON-LD。FAQ 标记不保证搜索结果展示，保留 FAQPage 是为了让搜索引擎和 AI 摘要理解问答内容（[Google 公告](https://developers.google.com/search/blog/2023/08/howto-faq-changes)）。
 
 ## 修复前后（本地 SSR，curl 抓取）
 
@@ -54,16 +121,16 @@ HowTo 富结果 Google 已下线，所以三步流程只用语义化有序列表
 | 法律页 description | 只重复标题（32 字符） | 独立描述（约 120 字符） |
 | 图片 alt | 首页 4 张为空 | 全部有描述 |
 | og:image 尺寸、og:image:alt、twitter:title/description | 无 | 有 |
-| sitemap lastmod | 无 | 文章取各自 `updatedAt`，`/guides` 取最新一篇，其余页面取 `site.seo.updatedAt` |
+| sitemap lastmod | 无 | 文章取各自 `updatedAt`，文章目录取该栏目最新一篇和目录更新日期中的较新值，其余页面取 `site.seo.updatedAt` |
 | `/pricing/` | TanStack 307 | 301 → `/pricing`（保留查询参数） |
 | HSTS | 无 | production + https 下发 |
 | 站长验证、IndexNow | 无 | `site.seo` 配置后自动输出 |
 
 ## 已落地的技术项
 
-- **SSR**：所有公开页的 title/meta/canonical/hreflang/JSON-LD/正文都在首次 HTML 中，不依赖 JS。e2e 验证中英文首页水合无报错，并验证客户端路由切换后 head 同步更新（canonical 不残留上一页、JSON-LD 跟随页面）。
+- **SSR**：所有公开页的 title/meta/canonical/JSON-LD/正文和双语页面的 hreflang 都在首次 HTML 中，不依赖 JS。e2e 验证中英文首页水合无报错，并验证客户端路由切换后 head 同步更新（canonical 不残留上一页、JSON-LD 跟随页面）。
 - **canonical / hreflang**：基于 `site.domain` 生成，自指 + `en`/`zh`/`x-default`，与 sitemap 中的 `xhtml:link` 一致。
-- **内链**：导航和页脚链到 `/guides`（文章枢纽，链到全部文章），页脚另列前 3 篇；文章页有可见面包屑（首页 → 指南 → 文章）和"相关指南"（默认取最近更新的其他文章，可用 `related` 指定）。FAQ 答案（`faq.items[].guide`）、价格页和联系页也链到文章或 `/guides`，锚文本用与文章标题不同的长尾词。语言切换是带 `hreflang` 的普通链接，页脚始终渲染，爬虫可跟随。
+- **内链**：导航和页脚链接到各自的内容目录，每个目录列出本栏全部文章，页脚另列前 3 篇；文章页有可见面包屑（首页 → 指南 → 文章）和"相关指南"（默认取同一栏目最近更新的其他文章，可用 `related` 指定）。FAQ 答案（`faq.items[].guide`）、价格页和联系页也链到文章或 `/guides`，锚文本用与文章标题不同的长尾词。双语页面的语言切换是带 `hreflang` 的普通链接，在页脚渲染，爬虫可跟随。
 - **索引控制**：dashboard、checkout、sign-in、admin 带 noindex；`robots.txt` 只在 `APP_ENV=production` 放开，预览环境整站禁止抓取。
 - **结构化数据**：`src/lib/seo.ts` 统一生成，`<` 转义防止提前闭合 script。不编造 aggregateRating/review（违反 [Google 评价摘要政策](https://developers.google.com/search/docs/appearance/structured-data/review-snippet#guidelines)），有真实评价后再加。
 - **IndexNow**：`site.seo.indexNowKey` 非空时站点在 `/<key>.txt` 返回 key；`npm run seo:indexnow` 默认只打印 URL，`--submit` 才提交。Google 不支持 IndexNow，用 Search Console。
@@ -85,7 +152,7 @@ HowTo 富结果 Google 已下线，所以三步流程只用语义化有序列表
 上线前：
 
 1. `node scripts/new-site.mjs --keyword "..." --domain ... --write` 改好配置。
-2. 重写 `src/content/en.ts`、`zh.ts` 的 hero、whatIs、ideas、faq 和两篇文章。只换关键词的整站模板内容容易被判为 [scaled content abuse](https://developers.google.com/search/docs/essentials/spam-policies#scaled-content)。
+2. 重写 `src/content/en.ts`、`zh.ts` 的 hero、whatIs、ideas、faq 和工具落地页，普通文章只改 `guides.ts`。只换关键词的整站模板内容容易被判为 [scaled content abuse](https://developers.google.com/search/docs/essentials/spam-policies#scaled-content)。
 3. 换 `public/og.png`（1200×630）和示例素材。
 4. `npm run seo:check` 无 error。
 
@@ -95,7 +162,7 @@ HowTo 富结果 Google 已下线，所以三步流程只用语义化有序列表
 2. Search Console 与 Bing Webmaster 验证（DNS 或填 `site.seo.googleVerification` / `bingVerification`），提交 `https://<domain>/sitemap.xml`。
 3. 配置了 IndexNow key 时运行 `npm run seo:indexnow -- --submit`。
 4. 热度变化后更新文案：改了哪篇文章就改 `site.articles` 里那篇的 `updatedAt`（页面"最后更新"、Article dateModified、sitemap lastmod 跟随）；改首页等站点页面时更新 `site.seo.updatedAt`。
-5. 新增文章：在 `site.articles` 加一条（key、slug、日期），再在两份文案的 `articles` 里加同名 key 的正文；`/guides`、页脚、sitemap、相关文章自动跟随。
+5. 新增文章：在 `site.articles` 加一条（key、slug、日期），再在 `src/content/guides.ts` 的 `articles` 里加同名 key 的英文正文；`/guides`、页脚、sitemap、相关文章自动跟随。
 
 ## 未覆盖
 

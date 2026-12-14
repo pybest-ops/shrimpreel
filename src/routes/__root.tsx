@@ -21,7 +21,7 @@ const DEFAULT_THEME_MODE = THEME_DEFAULT_MODE[site.theme]
 // 首屏前设置主题，避免闪烁：访客手动切过则尊重 localStorage，否则按主题默认模式（holiday 默认暗色，其它跟随系统）
 const THEME_SCRIPT =
   DEFAULT_THEME_MODE === 'system'
-    ? `(function(){try{var t=localStorage.getItem('theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}})()`
+    ? `(function(){try{var t=localStorage.getItem('theme');if(!t)t=document.documentElement.hasAttribute('data-public')&&document.documentElement.dataset.skin==='clean'?'light':matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}})()`
     : `(function(){try{var t=localStorage.getItem('theme')||'${DEFAULT_THEME_MODE}';document.documentElement.dataset.theme=t}catch(e){}})()`
 
 // head 里的脚本由框架带上 CSP nonce（见 src/server/csp.ts），自定义内联脚本都放这里，不要直接写 <script>
@@ -99,6 +99,7 @@ function RootDocument({ children }: { children: ReactNode }) {
     <html
       lang={htmlLang(localeFromPathname(pathname))}
       data-skin={site.theme}
+      data-public={/^\/admin(?:\/|$)/.test(pathname) ? undefined : ''}
       data-theme={DEFAULT_THEME_MODE === 'system' ? undefined : DEFAULT_THEME_MODE}
       data-consent-default={CONSENT_REQUIRED ? defaultConsent : undefined}
       suppressHydrationWarning

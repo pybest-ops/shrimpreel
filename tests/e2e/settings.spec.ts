@@ -77,18 +77,18 @@ test('注册赠送和有效期改后立即用于新注册用户；改回默认�
 
   const [entry] = await auditEntries()
   expect(entry).toMatchObject({ action: 'settings.update', target_type: 'settings', target_id: 'runtime', admin_email: ADMIN_EMAIL })
-  expect(JSON.parse(entry!.detail!)).toEqual({ signupBonusCredits: { from: 0, to: 7 }, signupBonusValidDays: { from: 0, to: 3 } })
+  expect(JSON.parse(entry!.detail!)).toEqual({ signupBonusCredits: { from: site.signupBonusCredits, to: 7 }, signupBonusValidDays: { from: 0, to: 3 } })
 
   // 提交未变化的值不写库、不记审计
   await setSettings({ signupBonusCredits: 7 })
   expect((await auditEntries())[0]!.detail).toBe(entry!.detail)
 
-  const restored = await setSettings({ signupBonusCredits: 0, signupBonusValidDays: 0 })
+  const restored = await setSettings({ signupBonusCredits: site.signupBonusCredits, signupBonusValidDays: site.signupBonusValidDays })
   expect(restored.overrides.map((o) => o.key)).not.toContain('signupBonusCredits')
   const later = await playwright.request.newContext({ baseURL: ORIGIN })
   try {
     await devLogin(later, uniqueEmail('nobonus'))
-    expect(await credits(later)).toBe(0)
+    expect(await credits(later)).toBe(site.signupBonusCredits)
   } finally {
     await later.dispose()
   }
@@ -135,6 +135,7 @@ test('暂停收款：价格页按钮变成“支付即将开放”，下单返�
 
   await page.goto('/pricing')
   await expect(page.getByTestId('checkout-paused')).toHaveText(content.en.pricing.pausedNote)
+  await expect(page.getByTestId('waffo-checkout')).toHaveCount(0)
   await expect(page.getByTestId('buy-starter')).toBeDisabled()
   await expect(page.getByTestId('buy-starter')).toHaveText(content.en.pricing.paused)
   await page.goto('/zh/pricing')
@@ -161,12 +162,14 @@ test('暂停收款：生成器里的就地购买按钮对普通用户禁用并�
 
   await page.goto(SOLO_HOME)
   await expect(page.getByTestId('generator-balance')).toBeVisible()
-  await page.getByTestId(`duration-${longest.id}`).click()
+  if (site.tool.outputKind === 'video') await page.getByTestId(`duration-${longest.id}`).click()
+  else if (site.tool.modes.length > 1) await page.getByTestId(`mode-${site.tool.modes.at(-1)!.id}`).click()
   await expect(page.getByTestId('generator-buy')).toBeDisabled()
   await expect(page.getByTestId('generator-buy')).toHaveText(content.en.pricing.paused)
   await page.goto(`/zh${SOLO_QUERY}`)
   await expect(page.getByTestId('generator-balance')).toBeVisible()
-  await page.getByTestId(`duration-${longest.id}`).click()
+  if (site.tool.outputKind === 'video') await page.getByTestId(`duration-${longest.id}`).click()
+  else if (site.tool.modes.length > 1) await page.getByTestId(`mode-${site.tool.modes.at(-1)!.id}`).click()
   await expect(page.getByTestId('generator-buy')).toHaveText(content.zh.pricing.paused)
 })
 
@@ -235,7 +238,7 @@ test('后台运营设置页：只提交改动项、显示修改人、恢复默�
   await page.getByTestId('setting-signupBonusCredits').fill('5')
   await expect(page.getByTestId('settings-save')).toHaveText('保存 1 项修改')
   page.once('dialog', (dialog) => {
-    expect(dialog.message()).toContain('注册赠送积分：0 → 5')
+    expect(dialog.message()).toContain(`注册赠送积分：${site.signupBonusCredits} → 5`)
     void dialog.accept()
   })
   await page.getByTestId('settings-save').click()
@@ -243,7 +246,7 @@ test('后台运营设置页：只提交改动项、显示修改人、恢复默�
   await expect(field).toContainText(`已修改：${ADMIN_EMAIL}`)
   expect((await json<SettingsView>(admin.get('/api/admin/settings'))).values.signupBonusCredits).toBe(5)
 
-  await field.getByRole('button', { name: '恢复默认（0）' }).click()
+  await field.getByRole('button', { name: `恢复默认（${site.signupBonusCredits}）` }).click()
   page.once('dialog', (dialog) => void dialog.accept())
   await page.getByTestId('settings-save').click()
   await expect(field).toContainText('使用默认值')

@@ -18,6 +18,8 @@ export const site = {
   keyword: 'ClearFrame',
   brandName: 'ClearFrame AI',
   logoMark: 'CF',
+  // 用户端图标，留空时用品牌缩写
+  logoImage: '/favicon.svg',
   domain: 'example.com',
   supportEmail: 'support@example.com',
   // 社媒平台名称（可选，用于趋势标签等）
@@ -29,8 +31,8 @@ export const site = {
   // 通用 AI 工具站配置：覆盖音频（denoisa / separate-vocals）、图片（放大 / 去背景）、视频三类模态。
   // 首页版式、前后效果对比、示例文件一键试跑、定价折算、JSON-LD 和 /llms.txt 都从这里读取。
   tool: {
-    // 首页首屏版式：centered = 居中大工作台（默认，适合绝大多数工具站）；split = 左工作台 + 右吸顶对比卡（适合竖屏视频/滤镜站）
-    heroLayout: 'centered' as HeroLayout,
+    // 首页首屏版式：centered = 居中大工作台；split = 左工作台 + 右侧媒体预览（默认）
+    heroLayout: 'split' as HeroLayout,
     // 主输出模态（audio | image | video）
     outputKind: 'image' as MediaKind,
     // 输入规格（前后端共用；音频站改为 audio/* 与 maxDurationSeconds，纯文本工具用 kind: 'none'）
@@ -51,6 +53,7 @@ export const site = {
       },
       {
         id: 'upscale-4x',
+        icon: 'expand',
         billing: { type: 'fixed', credits: 12 } as BillingRule,
         outputs: [{ key: 'result', kind: 'image' as MediaKind, format: 'PNG' }],
       },
@@ -66,23 +69,33 @@ export const site = {
     samples: [
       {
         id: 'portrait',
+        thumb: '/demo/portrait-thumb.jpg',
         modeId: 'enhance',
         kind: 'image',
-        before: { src: '/demo/sample-photo.jpg', width: 540, height: 720 },
-        after: { src: '/demo/ai1.jpg', width: 540, height: 960 },
-        aspectRatio: '4/3',
-        tryFile: { src: '/demo/sample-photo.jpg', filename: 'sample-portrait.jpg', mimeType: 'image/jpeg' },
-        credit: 'Demo sample · portrait',
+        before: { src: '/demo/portrait-low.jpg', width: 600, height: 400 },
+        after: { src: '/demo/portrait.jpg', width: 1536, height: 1024 },
+        aspectRatio: '3/2',
+        tryFile: { src: '/demo/portrait-low.jpg', filename: 'sample-portrait.jpg', mimeType: 'image/jpeg' },
       },
       {
         id: 'product',
+        thumb: '/demo/product-thumb.jpg',
         modeId: 'upscale-4x',
         kind: 'image',
-        before: { src: '/demo/original.jpg', width: 540, height: 960 },
-        after: { src: '/demo/ai2.jpg', width: 540, height: 960 },
-        aspectRatio: '4/3',
-        tryFile: { src: '/demo/original.jpg', filename: 'sample-product.jpg', mimeType: 'image/jpeg' },
-        credit: 'Demo sample · detail',
+        before: { src: '/demo/product-low.jpg', width: 600, height: 400 },
+        after: { src: '/demo/product.jpg', width: 1536, height: 1024 },
+        aspectRatio: '3/2',
+        tryFile: { src: '/demo/product-low.jpg', filename: 'sample-product.jpg', mimeType: 'image/jpeg' },
+      },
+      {
+        id: 'landscape',
+        kind: 'image',
+        thumb: '/demo/landscape-thumb.jpg',
+        modeId: 'enhance',
+        before: { src: '/demo/landscape-low.jpg', width: 600, height: 400 },
+        after: { src: '/demo/landscape.jpg', width: 1536, height: 1024 },
+        aspectRatio: '3/2',
+        tryFile: { src: '/demo/landscape-low.jpg', filename: 'sample-landscape.jpg', mimeType: 'image/jpeg' },
       },
     ] as readonly ShowcaseSample[],
     // Use Cases 场景区展示风格：icon = 轻图标卡片（默认），sample = 绑定样例对比，image = 图文交替
@@ -240,7 +253,7 @@ export const site = {
     { id: 'yearly', interval: 'year', credits: 60, priceCents: 14900, currency: 'USD', highlight: true },
   ] as readonly SubscriptionPlan[],
 
-  signupBonusCredits: 0,
+  signupBonusCredits: 2,
   // 注册赠送积分的有效期（天），0 = 永不过期
   signupBonusValidDays: 0 as number,
 
@@ -291,19 +304,20 @@ export const site = {
   // CSP 是否仅上报（Report-Only）。上线观察 [csp] 日志无误报后改为 false 即可切到强制执行 Content-Security-Policy
   cspReportOnly: true as boolean,
 
-  // SEO 文章（指南），按展示顺序排列。slug 是根路径：/<slug> 与 /zh/<slug>；正文在 src/content/<locale>.ts 的 articles[key]。
-  // 新增文章：这里加一项，各语言 content 的 articles 补同名 key（缺了 typecheck 会报错）。
-  // trend、howTo 两篇被首页直接链接，不要删。related 不填时推荐其余文章里最近更新的。
+  // 普通文章只在 src/content/guides.ts 写英文，地址为 /guides/<slug>。
+  // 工具落地页在 en.ts 和 zh.ts 的 articles 补同名 key，沿用 /<slug> 与 /zh/<slug>。
+  // 首页优先链接 trend、howTo，未配置对应文章时跳到指南目录。删除文章时同步移除正文与问答引用。
   // 日期写进 Article 的 datePublished/dateModified、页面上的“最后更新”和 sitemap lastmod，改正文时同步改 updatedAt
-  // cover 可选：public/ 下 1200×630 的图片路径，用在列表卡片、文章顶部、og:image 和 Article 的 image；
+  // cover 可选：public/ 下的图片路径（尺寸由 coverSize 指定），用在列表卡片、文章顶部、og:image 和 Article 的 image；
   // 用 scripts/article-cover.mjs 从站点自己的视频截帧生成（带标题、标签，可选多种版式）。不填时卡片没有图，og:image 用站点默认图
   // style 可选：填 styles[].id，文章页在导语后显示该风格的原片和 AI 样片，文末按钮跳到 /?style=<id>#create 预选风格；id 不存在就当没填
-  // landing 可选：true 且 style 有效时，文章页变成该风格的落地页（顶部嵌入预选该风格的生成器和样片，正文、三步流程、FAQ、其他风格入口在下面）；style 无效时按普通文章渲染
-  // 文章正文的 faq 可选（content 的 articles[key].faq）：有就在正文后渲染折叠问答并输出 FAQPage 结构化数据
+  // landing 可选：图片和音频填 modeId，视频填 style。正文已有步骤时可用 showSteps: false 关闭通用步骤。
+  // 文章正文的 faq 可选（content 的 articles[key].faq）：有就在正文后展示完整问答并输出 FAQPage 结构化数据
   // 段落的 table 可选（sections[i].table，{ head, rows }）：渲染在该段文字之后，第一列作行标题，适合对比表和规格表；窄屏横向滚动
+  // section 可选：use-cases 为场景页，compare 为对比页，默认归入 Guides。
   articles: [
-    { key: 'trend', slug: 'ai-image-enhancement-guide', publishedAt: '2026-10-20', updatedAt: '2026-10-20', cover: '/guides/neon-shuffle-ai-trend.jpg' },
-    { key: 'howTo', slug: 'how-to-upscale-images-with-ai', publishedAt: '2026-10-20', updatedAt: '2026-10-20', style: 'neon-shuffle-v1', landing: true },
+    { key: 'trend', slug: 'ai-image-enhancement-guide', publishedAt: '2026-10-20', updatedAt: '2026-12-13', cover: '/demo/portrait.jpg', coverSize: { width: 1536, height: 1024 } },
+    { key: 'howTo', slug: 'how-to-upscale-images-with-ai', publishedAt: '2026-10-20', updatedAt: '2026-12-13', landing: true, modeId: 'upscale-4x', showSteps: false, cover: '/demo/product.jpg', coverSize: { width: 1536, height: 1024 } },
   ],
 
   seo: {
@@ -312,9 +326,16 @@ export const site = {
     // 首次上线日期与站点页面（首页、价格、法律页等）最近一次内容更新日期：首页视频 uploadDate、sitemap lastmod。文章用各自的日期
     publishedAt: '2026-10-20',
     updatedAt: '2026-10-20',
+    // 按无语言前缀的公开路径登记实质更新，未指定时用站点日期。
+    pageUpdatedAt: {
+      '/': '2026-12-13', '/pricing': '2026-12-13', '/tools': '2026-12-14',
+      '/privacy-policy': '2026-10-21', '/terms-of-service': '2026-10-21', '/refund-policy': '2026-10-21',
+    } as Partial<Record<string, string>>,
     // Search Console / Bing Webmaster 选“HTML 标记”验证时填 content 值；用 DNS 验证则留空
     googleVerification: '',
     bingVerification: '',
+    // 仅限制 GPTBot 的训练抓取，不影响搜索爬虫。默认沿用公开路径规则。
+    blockGPTBot: false as boolean,
     // IndexNow key（8–128 位字母数字）：填了才会公开 /<key>.txt，配合 npm run seo:indexnow 推送
     indexNowKey: '',
     // 品牌社媒主页，写进 Organization.sameAs
@@ -368,6 +389,9 @@ export interface ToolOutputSpec {
 
 export interface ToolMode {
   id: string
+  // 配置后生成独立的一级工具页。未配置时，菜单直接在首页预选该工具。
+  slug?: string
+  icon?: 'expand' | 'sparkles'
   billing: BillingRule
   outputs: readonly ToolOutputSpec[]
   provider?: string
@@ -402,6 +426,8 @@ export type ShowcaseSample =
       before: { src: string; width: number; height: number }
       after: { src: string; width: number; height: number }
       aspectRatio?: string
+      // 工作台缩略图，避免同时请求所有场景的高清素材
+      thumb?: string
       checkerboard?: boolean
       tryFile?: SampleTryFile
       credit?: string
@@ -547,6 +573,8 @@ export interface StyleDuration {
 
 export interface Style {
   id: string
+  // 配置后生成独立的一级工具页。未配置时，菜单直接在首页预选该工具。
+  slug?: string
   photos?: 1 | 2 // 需要几张照片，默认 1；第 1 张 = 源视频左边的人，第 2 张 = 右边的人
   provider?: 'fal' | 'yir' | 'nanoapi' // 固定走某个视频服务商；不写 = 用 VIDEO_PROVIDER
   durations?: readonly StyleDuration[] // 这个风格自己的时长档位，替换 site.durations；id 全站唯一
@@ -639,10 +667,54 @@ export interface Article {
   updatedAt: string
   related?: readonly ArticleKey[]
   cover?: string
+  coverSize?: { width: number; height: number }
+  showSteps?: boolean
   style?: string
+  // 从文章进入首页时预选的工具模式。已保存的草稿仍优先恢复
+  modeId?: string
   landing?: boolean
+  section?: 'use-cases' | 'compare'
 }
 export const ARTICLES: readonly Article[] = site.articles
+
+// 导航、列表和站点地图始终取同一组文章，未发布的栏目不占位。
+export const ARTICLE_GROUPS = {
+  'use-cases': ARTICLES.filter((a) => a.section === 'use-cases'),
+  compare: ARTICLES.filter((a) => a.section === 'compare'),
+  guides: ARTICLES.filter((a) => !a.section),
+}
+export type ArticleGroup = keyof typeof ARTICLE_GROUPS
+// 按配置顺序列出有文章的目录。
+export const ARTICLE_GROUP_KEYS = (Object.keys(ARTICLE_GROUPS) as ArticleGroup[]).filter((key) => ARTICLE_GROUPS[key].length)
+
+// 只有所有档位都不扣积分的工具才标为免费，赠送积分不影响分类。
+function catalogTool(tool: ToolMode | Style) {
+  const billing: BillingRule = 'billing' in tool ? tool.billing : { type: 'tiers', tiers: styleDurations(tool) }
+  const costs = billing.type === 'tiers' ? billing.tiers.map((t) => t.credits)
+    : [billing.type === 'fixed' ? billing.credits : Math.max(billing.creditsPerMinute, billing.minCredits ?? 0)]
+  return { id: tool.id, slug: tool.slug, billing, free: costs.length > 0 && costs.every((cost) => cost === 0) }
+}
+
+// 工作台的推荐顺序也用于工具菜单和目录。
+export const TOOLS = (site.tool.outputKind === 'video' ? DISPLAY_STYLES : DISPLAY_TOOL_MODES).map(catalogTool)
+export type CatalogTool = (typeof TOOLS)[number]
+// 免费目录只包含实际零扣费的工具。
+export const FREE_TOOLS = TOOLS.filter((tool) => tool.free)
+
+// 独立工具页使用稳定地址，计费调整不会改变链接。
+export function toolHref(tool: CatalogTool, locale: Locale) {
+  if (tool.slug) return localePath(locale, `/${tool.slug}`)
+  const param = site.tool.outputKind === 'video' ? 'style' : 'mode'
+  return `${localePath(locale, '/')}?${param}=${encodeURIComponent(tool.id)}#create`
+}
+
+// 公开目录与站内链接共用同一个地址，配置无效的落地页沿用普通文章布局。
+const ARTICLE_PATHS = ARTICLES.map(articleUrlPath)
+
+// 可被索引的公开页面（账户、结账、后台页都带 noindex，不进 sitemap）
+export const PUBLIC_PATHS = ['/', '/pricing', '/tools', ...(FREE_TOOLS.length ? ['/free-tools'] : []),
+  ...TOOLS.flatMap((tool) => tool.slug ? [`/${tool.slug}`] : []), ...ARTICLE_GROUP_KEYS.map((key) => `/${key}`),
+  '/report', ...(site.aiMetadata.enabled ? ['/verify'] : []), '/privacy-policy', '/terms-of-service', '/refund-policy', ...ARTICLE_PATHS]
 
 // 某个风格的落地页文章（landing: true 且 style 指向它的第一篇）
 export function styleLandingArticle(styleId: string): Article | undefined {
@@ -653,15 +725,48 @@ export function findArticle(slug: string) {
   return ARTICLES.find((a) => a.slug === slug)
 }
 
+// 示例页入口在子站未保留对应文章时仍可访问指南目录。
+export function guideEntry(key: string) {
+  const target = ARTICLES.find((a) => a.key === key)
+  return target ? articlePath(target.key) : ARTICLE_GROUPS.guides.length ? '/guides' : '/'
+}
+
 export function articlePath(key: ArticleKey) {
   const article = ARTICLES.find((a) => a.key === key)
   if (!article) throw new Error(`Unknown article: ${key}`)
-  return `/${article.slug}`
+  return articleUrlPath(article)
 }
 
+// 只有绑定了有效工具的落地页使用一级路径。
+export function articleUrlPath(article: Article) {
+  return articleLanding(article) ? `/${article.slug}` : `/${article.section ?? 'guides'}/${article.slug}`
+}
+
+// 页面头信息和公开目录共用同一判定，保留旧站仅绑定风格的入口。
+export function articleLanding(article: Article, kind: MediaKind = site.tool.outputKind) {
+  if (article.section || !article.landing) return null
+  const style = article.style ? findStyle(article.style) : undefined
+  if (kind === 'video') return style ? { style, mode: undefined } : null
+  const mode = article.modeId !== undefined ? findToolMode(article.modeId) : style ? featuredToolMode : undefined
+  return mode ? { mode, style: undefined } : null
+}
+
+// 两处入口使用相同的首页地址。普通指南也可以绑定模式或风格，不改变文章网址。
+export function articleWorkspace(article: Article, locale: Locale) {
+  // 未绑定工具的指南直接进入首页默认工作台。
+  const home = localePath(locale, '/')
+  const mode = articleLanding(article)?.mode ?? (site.tool.outputKind !== 'video' && article.modeId ? findToolMode(article.modeId) : undefined)
+  const style = !mode && article.style ? findStyle(article.style) : undefined
+  const query = mode ? `?mode=${encodeURIComponent(mode.id)}` : style ? `?style=${encodeURIComponent(style.id)}` : ''
+  // 场景和对比页优先直达关联工具，阅读型指南仍回首页。
+  const tool = article.section && TOOLS.find((item) => item.id === (mode ?? style)?.id)
+  return { href: tool ? toolHref(tool, locale) : `${home}${query}#create`, mode, style }
+}
+
+// 相关推荐优先采用手动顺序；无配置时按更新时间排列。
 export function relatedArticles(article: Article, limit = 3): Article[] {
-  if (article.related) return article.related.flatMap((key) => ARTICLES.filter((a) => a.key === key)).slice(0, limit)
-  return ARTICLES.filter((a) => a.key !== article.key)
+  if (article.related) return [...new Set(article.related)].flatMap((key) => ARTICLES.filter((a) => a.key === key && key !== article.key)).slice(0, limit)
+  return ARTICLE_GROUPS[article.section ?? 'guides'].filter((a) => a.key !== article.key)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, limit)
 }
@@ -670,9 +775,14 @@ export function isLocale(value: string | undefined): value is Locale {
   return !!value && (LOCALES as readonly string[]).includes(value)
 }
 
+// 指南、场景和对比内容只有英文版，导航、语言切换和搜索引擎都遵循这一规则。
+export function isEnglishOnlyPath(path: string) {
+  return /^\/(?:guides|use-cases|compare)(?:[/?#]|$)/.test(path)
+}
+
 export function localePath(locale: Locale, path: string) {
   const clean = path.startsWith('/') ? path : `/${path}`
-  if (locale === DEFAULT_LOCALE) return clean
+  if (locale === DEFAULT_LOCALE || isEnglishOnlyPath(clean)) return clean
   return clean === '/' ? `/${locale}` : `/${locale}${clean}`
 }
 

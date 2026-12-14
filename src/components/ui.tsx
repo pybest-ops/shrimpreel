@@ -26,10 +26,15 @@ export function LogoMark({ className = 'size-9 text-sm' }: { className?: string 
   )
 }
 
+// 子站可选择使用图形或品牌缩写，后台仍用原字标
+export function BrandIcon({ className = 'size-9' }: { className?: string }) {
+  return site.logoImage ? <img className={className} src={site.logoImage} alt="" /> : <LogoMark className={className} />
+}
+
 export function Logo() {
   return (
     <LocalLink to="/" className="flex items-center gap-2.5">
-      <LogoMark />
+      <BrandIcon />
       <span className="brand-name">{site.brandName}</span>
     </LocalLink>
   )

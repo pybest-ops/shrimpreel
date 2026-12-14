@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ARTICLES, TOOL_SAMPLES, sellingPlans, site } from '#/config/site'
+import { articleLanding, calculateModeCredits, relatedArticles, STYLES, TOOL_MODES, ARTICLES, TOOL_SAMPLES, sellingPlans, site } from '#/config/site'
 import { en } from '#/content/en'
-import { anchorId } from '#/lib/anchor'
+import { anchorId, sectionIds } from '#/lib/anchor'
 import { homeJsonLd, pricingJsonLd } from '#/lib/seo'
 
 const prices = [...site.packages, ...sellingPlans].map((item) => item.priceCents / 100)
@@ -16,7 +16,7 @@ describe('anchorId', () => {
   it('同一篇文章里的小节 id 不重复', () => {
     const articles = en(site).articles as Record<string, { sections: Array<{ h: string }> }>
     for (const article of ARTICLES) {
-      const ids = articles[article.key]!.sections.map((section) => anchorId(section.h))
+      const ids = sectionIds(articles[article.key]!.sections)
       expect(new Set(ids).size, article.key).toBe(ids.length)
     }
   })
@@ -49,4 +49,19 @@ describe('价格结构化数据', () => {
       expect(offers).toContainEqual(expect.objectContaining({ name: c.pricing.plans[plan.id]!.name, price: (plan.priceCents / 100).toFixed(2) }))
     }
   })
+})
+
+it('章节锚点去重并保留后续小节已有的地址', () => {
+  expect(sectionIds(['介绍', '介绍', '介绍 2', '???', 'create'].map((h) => ({ h })))).toEqual(['介绍', '介绍-3', '介绍-2', 'section', 'create-2'])
+})
+
+it('图片和音频按模式加载，视频只认风格，错误的配置回退到普通文章', () => {
+  const article = { ...ARTICLES[0]!, landing: true, style: undefined, modeId: TOOL_MODES[0]!.id }
+  expect(articleLanding(article, 'image')?.mode).toBe(TOOL_MODES[0])
+  expect(articleLanding(article, 'audio')?.mode).toBe(TOOL_MODES[0])
+  expect(articleLanding({ ...article, modeId: 'missing-mode' }, 'image')).toBeNull()
+  expect(articleLanding(article, 'video')).toBeNull()
+  expect(articleLanding({ ...article, style: STYLES[0]!.id }, 'video')?.style).toBe(STYLES[0])
+  expect(relatedArticles({ ...article, related: [article.key] })).toEqual([])
+  expect(calculateModeCredits({ ...TOOL_MODES[0]!, billing: { type: 'per_minute', creditsPerMinute: 2 } }, { durationSeconds: 61 })?.credits).toBe(4)
 })

@@ -1,4 +1,5 @@
-import { MoveHorizontal } from 'lucide-react'
+import { ChevronsLeftRight } from 'lucide-react'
+import { track } from '#/lib/attribution'
 import { useCallback, useRef, useState } from 'react'
 
 export interface ImageCompareProps {
@@ -12,6 +13,7 @@ export interface ImageCompareProps {
   aspectRatio?: string
   checkerboard?: boolean
   credit?: string
+  priority?: boolean
 }
 
 // 图片前后拖拽对比滑块：支持鼠标、触控拖拽与键盘左右键，去背景站点可开启透明棋盘格底纹
@@ -26,6 +28,7 @@ export function ImageCompare({
   aspectRatio = '4/3',
   checkerboard = false,
   credit,
+  priority = false,
 }: ImageCompareProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [percent, setPercent] = useState(50)
@@ -44,8 +47,10 @@ export function ImageCompare({
       style={{ aspectRatio }}
       data-testid="image-compare"
       onPointerDown={(event) => {
+        if (event.currentTarget.closest('[data-paired=true]')) return
         event.currentTarget.setPointerCapture(event.pointerId)
         setDragging(true)
+        track('compare_drag')
         updateFromClientX(event.clientX)
       }}
       onPointerMove={(event) => {
@@ -59,33 +64,23 @@ export function ImageCompare({
         setDragging(false)
       }}
       onPointerCancel={() => setDragging(false)}
-      className={`relative w-full select-none overflow-hidden rounded-xl border border-line touch-none ${checkerboard ? 'bg-checkerboard' : 'bg-bg-soft'}`}
+      className={`relative w-full select-none overflow-hidden rounded-xl border border-line touch-pan-y ${checkerboard ? 'bg-checkerboard' : 'bg-bg-soft'}`}
     >
-      {/* 底层：处理后结果（右侧可见） */}
-      <img
-        src={afterSrc}
-        alt={afterAlt}
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        className="pointer-events-none absolute inset-0 size-full object-cover"
-      />
-      {/* 上层：原图（按滑块百分比裁剪，左侧可见） */}
-      <img
-        src={beforeSrc}
-        alt={beforeAlt}
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        style={{ clipPath: `inset(0 ${100 - percent}% 0 0)` }}
-        className="pointer-events-none absolute inset-0 size-full object-cover"
-      />
+      {/* 两层分别裁剪，双栏放大时始终显示同一区域 */}
+      <div className="compare-layer compare-after">
+        <img src={afterSrc} alt={afterAlt} loading={priority ? 'eager' : 'lazy'}
+          decoding="async" draggable={false} className="size-full object-cover" />
+      </div>
+      <div className="compare-layer" style={{ clipPath: `var(--compare-clip, inset(0 ${100 - percent}% 0 0))` }}>
+        <img src={beforeSrc} alt={beforeAlt} loading={priority ? 'eager' : 'lazy'}
+          decoding="async" draggable={false} className="size-full object-cover" />
+      </div>
 
       {/* 左右标签 */}
-      <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-black/65 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+      <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
         {beforeLabel}
       </span>
-      <span className="pointer-events-none absolute top-3 right-3 rounded-full bg-black/65 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+      <span className="pointer-events-none absolute top-3 right-3 rounded-md bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
         {afterLabel}
       </span>
 
@@ -98,6 +93,7 @@ export function ImageCompare({
         aria-valuemax={100}
         aria-valuenow={percent}
         onKeyDown={(event) => {
+          if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) track('compare_drag')
           const step = event.shiftKey ? 10 : 5
           if (event.key === 'ArrowLeft') {
             event.preventDefault()
@@ -114,10 +110,10 @@ export function ImageCompare({
           }
         }}
         style={{ left: `${percent}%` }}
-        className="absolute inset-y-0 -ml-px w-0.5 cursor-ew-resize bg-white/95 shadow-[0_0_8px_rgba(0,0,0,0.45)] focus-visible:outline-none"
+        className="absolute inset-y-0 -ml-px w-0.5 cursor-ew-resize bg-white/95 shadow-[0_0_8px_rgba(0,0,0,0.45)] focus-visible:outline-accent"
       >
-        <span className="absolute top-1/2 left-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white/80 bg-ink text-ink-fg shadow-md">
-          <MoveHorizontal className="size-4" aria-hidden />
+        <span className="absolute top-1/2 left-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-slate-900 shadow-md">
+          <ChevronsLeftRight className="size-4" aria-hidden />
         </span>
       </div>
 

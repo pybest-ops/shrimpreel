@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import { Faq } from '#/components/Faq'
 import { Pricing } from '#/components/Pricing'
 import { Breadcrumbs, LocalLink } from '#/components/ui'
-import { articlePath } from '#/config/site'
+import { guideEntry } from '#/config/site'
 import { getContent, localeFromParam, pageHead, useContent } from '#/lib/i18n'
 import { breadcrumbJsonLd, jsonLdScript, pricingJsonLd } from '#/lib/seo'
 
@@ -28,17 +28,16 @@ export const Route = createFileRoute('/{-$locale}/pricing')({
 function PricingPage() {
   const c = useContent()
   return (
-    <div className="container-page space-y-24 py-16">
+    <div className="container-page pricing-page space-y-16 py-10">
       <div>
         <Breadcrumbs items={breadcrumbItems(c)} />
-        <div className="mx-auto mb-12 max-w-2xl text-center">
-          <p className="eyebrow text-accent-text">{c.pricing.eyebrow}</p>
+        <div className="mx-auto mb-6 max-w-2xl text-center">
           <h1 className="mt-3 font-display text-5xl">{c.pricing.title}</h1>
           <p className="mt-4 text-muted">{c.pricing.subtitle}</p>
         </div>
         <Pricing headingLevel={2} />
         <p className="mt-8 text-center">
-          <LocalLink to={articlePath('howTo')} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:text-accent-text">
+          <LocalLink to={guideEntry('howTo')} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:text-accent-text">
             {c.pricing.guide} <ArrowRight className="size-4" />
           </LocalLink>
         </p>

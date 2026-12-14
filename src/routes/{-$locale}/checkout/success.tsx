@@ -101,6 +101,7 @@ function CheckoutSuccessPage() {
             <CircleCheck className="mx-auto size-12 text-emerald-600" />
             <h1 className="font-display text-3xl">{t.successTitle}</h1>
             <p className="text-muted">{t.added(order.credits)}</p>
+            <p className="rounded-xl bg-bg-soft p-4 font-semibold">{c.generator.balance(user.credits)}</p>
             <a href={`${lp('/')}#create`} className="btn-primary">
               {t.start}
             </a>

@@ -35,10 +35,10 @@ function SettingsPage() {
   }
 
   return (
-    <div className="max-w-2xl space-y-8">
+    <div className="account-settings grid min-w-0 items-start gap-6 lg:grid-cols-2">
       <section className="card space-y-4 p-6">
         <h2 className="font-display text-2xl">{s.profile}</h2>
-        <dl className="grid grid-cols-[140px_1fr] gap-y-3 text-sm">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 break-all gap-y-3 text-sm">
           <dt className="text-muted">{s.email}</dt>
           <dd>{user.email}</dd>
           <dt className="text-muted">{s.memberSince}</dt>

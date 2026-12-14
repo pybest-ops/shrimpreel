@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { LONGEST, ORIGIN, SHORTEST, buyPackage, content, credits, devLogin, json, ledger, pkg, post, uniqueEmail, uploadPhoto } from './helpers'
+import { isolateCreditSources, LONGEST, ORIGIN, SHORTEST, buyPackage, content, credits, devLogin, json, ledger, pkg, post, uniqueEmail, uploadPhoto } from './helpers'
+
+isolateCreditSources()
 
 type Generation = { id: string; status: string }
 type Grant = { source: string; amount: number; remaining: number; expires_at: string | null }

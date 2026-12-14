@@ -1,20 +1,77 @@
-import { Check } from 'lucide-react'
+import { Check, CreditCard, LockKeyhole, RotateCcw, ShieldCheck } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { anchorPrice, formatCreditPrice, formatPrice, packageEstimate, packageMakes, sellingPlans, site, type SubscriptionPlan } from '#/config/site'
+import { TOOL_MODES, anchorPrice, formatCreditPrice, formatPrice, packageEstimate, packageMakes, sellingPlans, site, type SubscriptionPlan } from '#/config/site'
 import { useCheckout } from '#/lib/checkout'
 import { useContent } from '#/lib/i18n'
 import { useSession } from '#/lib/session'
 import { ErrorText, Spinner } from './ui'
 import { SignInModal } from './SignInModal'
 
-export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 } = {}) {
+// 首页合并积分包共用权益，独立定价页保留逐包说明
+function PackBenefits() {
+  const p = useContent().pricing
+  return (
+    <ul className="my-6 space-y-2.5 text-sm">
+      {p.bullets.map((bullet) => (
+        <li key={bullet} className="flex items-start gap-2">
+          <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden /> <span>{bullet}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// 积分包与订阅共用收款说明，模拟收银台明确标注预览。
+function WaffoCheckout({ preview }: { preview: boolean }) {
+  const copy = useContent().pricing.waffo
+  return (
+    <aside aria-label={copy.title} className="waffo-checkout rounded-2xl border border-line bg-card p-5 text-left sm:p-6" data-testid="waffo-checkout">
+      <span className="waffo-shield grid size-11 place-items-center rounded-full text-emerald-600">
+        <ShieldCheck className="size-6" aria-hidden />
+      </span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <strong className="text-lg font-semibold">{copy.title}</strong>
+        {preview ? <span className="text-xs text-muted">{copy.preview}</span> : null}
+      </div>
+      <div className="waffo-details">
+        <p className="max-w-2xl text-sm leading-6 text-muted">{copy.description}</p>
+        <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-medium text-emerald-600">
+          <li className="flex items-center gap-2"><LockKeyhole size={15} aria-hidden />{copy.encrypted}</li>
+          <li className="flex items-center gap-2"><CreditCard size={16} aria-hidden />{copy.cards}</li>
+          <li className="flex items-center gap-2"><RotateCcw size={15} aria-hidden />{copy.credits}</li>
+        </ul>
+      </div>
+      <div className="waffo-methods">
+        <div className="flex gap-2">
+          <span className="font-black italic text-[#192479]">{copy.visa}</span>
+          <span>
+            <svg width="27" height="18" viewBox="0 0 27 18" role="img" aria-label={copy.mastercard}>
+              <circle cx="8.5" cy="9" r="8.5" fill="#eb001b" />
+              <circle cx="18.5" cy="9" r="8.5" fill="#f79e1b" />
+              <path d="M13.5 2.13a8.5 8.5 0 0 1 0 13.74 8.5 8.5 0 0 1 0-13.74" fill="#ff5f00" />
+            </svg>
+          </span>
+          <span>{copy.applePay}</span>
+          <span>{copy.googlePay}</span>
+        </div>
+        <p className="mt-2 text-xs text-muted">{copy.availability}</p>
+      </div>
+    </aside>
+  )
+}
+
+export function Pricing({ headingLevel = 3, sharedBenefits = false }: { headingLevel?: 2 | 3; sharedBenefits?: boolean } = {}) {
   const c = useContent()
   const p = c.pricing
+  // 默认先展示一次性消费，订阅独立展示续费条款
+  const [subscribe, setSubscribe] = useState(false)
   // 标题层级随所在页面适配：独立 /pricing 页顶层是 h1，分组用 h2、卡片用 h3；首页区块顶层是 h2，分组用 h3、卡片用 h4
   const GroupHeading = headingLevel === 2 ? 'h2' : 'h3'
   const CardHeading = sellingPlans.length ? (headingLevel === 2 ? 'h3' : 'h4') : GroupHeading
   const { buy, pending, error, checkoutPaused, paused, loading } = useCheckout()
-  const { user } = useSession()
+  const { user, config } = useSession()
+  // 跟随后台当前收款渠道，未加载或暂停收款时不承诺可用的支付方式。
+  const provider = config?.paymentProvider
   // 未登录点购买：弹登录窗（不再整页跳 /sign-in），登录成功后自动继续买刚才选的套餐。
   // useCheckout 里未登录跳 /sign-in 的分支保留作兜底（弹窗路径覆盖了定价页这个入口）
   const [signInOpen, setSignInOpen] = useState(false)
@@ -65,7 +122,7 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 } = {}) {
   const gridCols = packCount === 4 ? 'md:grid-cols-2 lg:grid-cols-4' : packCount === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'
 
   return (
-    <div className="space-y-6">
+    <div className="pricing-cards space-y-6">
       {checkoutPaused ? (
         <p role="status" className="mx-auto max-w-2xl rounded-xl bg-amber-100 px-4 py-3 text-center text-sm text-amber-900 dark:bg-amber-900/40 dark:text-amber-200" data-testid="checkout-paused">
           {p.pausedNote}
@@ -73,6 +130,11 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 } = {}) {
       ) : null}
       {sellingPlans.length ? (
         <>
+          <div className="price-switch">
+            <button type="button" disabled={loading} aria-pressed={!subscribe} onClick={() => setSubscribe(false)}>{p.packsTitle}</button>
+            <button type="button" disabled={loading} aria-pressed={subscribe} onClick={() => setSubscribe(true)} data-testid="show-subscriptions">{p.plansTitle}</button>
+          </div>
+          <div hidden={!subscribe} className="space-y-6">
           <div className="mx-auto max-w-2xl text-center">
             <GroupHeading className="font-display text-2xl">{p.plansTitle}</GroupHeading>
             <p className="mt-2 text-sm text-muted">{p.plansBody}</p>
@@ -83,10 +145,11 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 } = {}) {
             ))}
           </div>
           <p className="text-center text-xs text-muted">{p.renewalNote}</p>
-          <GroupHeading className="pt-6 text-center font-display text-2xl">{p.packsTitle}</GroupHeading>
+          </div>
+          <GroupHeading hidden={subscribe} className="sr-only">{p.packsTitle}</GroupHeading>
         </>
       ) : null}
-      <div className={`grid gap-5 ${gridCols}`}>
+      <div className={subscribe ? 'hidden' : `grid gap-5 ${gridCols}`}>
         {site.packages.map((pack) => {
           const info = p.packages[pack.id] ?? { name: pack.id, tagline: '' }
           const highlight = 'highlight' in pack && pack.highlight
@@ -96,7 +159,7 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 } = {}) {
           return (
             <div
               key={pack.id}
-              className={`card relative flex flex-col p-6 ${highlight ? 'ring-2 ring-ink md:-translate-y-2' : ''}`}
+              className="card relative flex flex-col p-6" data-highlight={!!highlight}
               data-testid={`package-${pack.id}`}
             >
               {highlight ? (
@@ -118,27 +181,32 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 } = {}) {
               </p>
               <p className="mt-1 text-sm font-semibold">{p.credits(pack.credits)}</p>
               <p className="text-xs text-muted" data-testid={`package-unit-price-${pack.id}`}>{p.perCredit(formatCreditPrice(pack.priceCents, pack.credits, pack.currency))}</p>
-              {estimate ? (
+              {site.tool.outputKind === 'image' && TOOL_MODES.every((m) => m.billing.type === 'fixed') ? (
+                <div className="pack-capacity mt-4 grid gap-1.5 text-sm" data-testid={`package-estimate-${pack.id}`}>
+                  {TOOL_MODES.map((mode, index) => mode.billing.type === 'fixed' ? (
+                    <div key={mode.id} className="flex justify-between gap-3">
+                      <span>{index ? c.studio.or + ' ' : ''}{c.tool.modes[mode.id as keyof typeof c.tool.modes]?.name ?? mode.id}</span>
+                      <strong>{p.imageCount(Math.floor(pack.credits / mode.billing.credits))}</strong>
+                    </div>
+                  ) : null)}
+                </div>
+              ) : estimate ? (
                 <p className="text-xs text-muted" data-testid={`package-estimate-${pack.id}`}>
                   {p.estimate(estimate)}
                 </p>
               ) : makes.length ? (
                 <p className="text-xs text-muted">{p.makes(makes)}</p>
               ) : null}
-              <ul className="my-6 space-y-2.5 text-sm">
-                {p.bullets.map((bullet) => (
-                  <li key={bullet} className="flex items-start gap-2">
-                    <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{bullet}</span>
-                  </li>
-                ))}
-              </ul>
+              {!sharedBenefits ? <PackBenefits /> : null}
               {buyButton(pack.id, !!highlight, p.buy)}
             </div>
           )
         })}
       </div>
+      {sharedBenefits && !subscribe ? <PackBenefits /> : null}
       <ErrorText code={error} />
       <p className="text-center text-xs text-muted">{p.note}</p>
+      {!checkoutPaused && (provider === 'waffo' || provider === 'mock') ? <WaffoCheckout preview={provider === 'mock'} /> : null}
 
       {signInOpen && !user ? (
         <SignInModal
@@ -169,7 +237,7 @@ function PlanCard({ plan, headingTag: Heading = 'h3', button }: { plan: Subscrip
   const info = p.plans[plan.id] ?? { name: plan.id, tagline: '' }
   const saving = yearlySaving(plan)
   return (
-    <div className={`card relative flex flex-col p-6 ${plan.highlight ? 'ring-2 ring-ink' : ''}`} data-testid={`plan-${plan.id}`}>
+    <div className="card relative flex flex-col p-6" data-highlight={!!plan.highlight} data-testid={`plan-${plan.id}`}>
       {plan.highlight ? (
         <span className="absolute -top-3 left-6 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-ink-fg">{p.popular}</span>
       ) : null}

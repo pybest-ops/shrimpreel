@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { buyPackage, credits, devLogin, json, ledger, ORIGIN, pkg, plan, post, uniqueEmail, yearlySavingPercent } from './helpers'
+import { isolateCreditSources, buyPackage, credits, devLogin, json, ledger, ORIGIN, pkg, plan, post, uniqueEmail, yearlySavingPercent } from './helpers'
+
+isolateCreditSources()
 
 const MONTHLY = plan('monthly').credits
 const YEARLY = plan('yearly').credits
@@ -27,6 +29,10 @@ test('月付：定价页订阅、积分当月作废、续费新建订单、扣�
   const request = page.request
   await devLogin(request, uniqueEmail('sub-monthly'))
   await page.goto('/pricing')
+  await expect(page.getByTestId('buy-starter')).toBeVisible()
+  await page.getByTestId('show-subscriptions').click()
+  await expect(page.getByTestId('buy-monthly')).toBeVisible()
+  await expect(page.getByTestId('buy-starter')).toBeHidden()
   // 年付折扣：与定价页同一公式；没有可比的月付（积分不同）时不显示
   const saving = yearlySavingPercent(plan('yearly'))
   if (saving) await expect(page.getByTestId('plan-yearly')).toContainText(`Save ${saving}%`)

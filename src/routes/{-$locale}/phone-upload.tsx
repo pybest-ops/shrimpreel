@@ -57,7 +57,7 @@ function PhoneUploadPage() {
   }
 
   return (
-    <main className="mx-auto max-w-md space-y-5 px-4 py-12 text-center">
+    <section className="card mx-auto my-12 max-w-md space-y-5 px-6 py-10 text-center">
       <h1 className="text-2xl font-semibold">{t.title}</h1>
       {!ready ? null : !token ? (
         <p className="text-sm text-muted" data-testid="phone-upload-no-token">
@@ -90,6 +90,6 @@ function PhoneUploadPage() {
           <ErrorText code={error} />
         </>
       )}
-    </main>
+    </section>
   )
 }

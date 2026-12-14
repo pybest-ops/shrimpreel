@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { developmentPlan, type DevelopmentPlanItem } from '../../src/content/development-plan'
-import { ORIGIN, buyPackage, clawbackCredits, credits, devLogin, json, ledger, pkg, post, uniqueEmail } from './helpers'
+import { isolateCreditSources, ORIGIN, buyPackage, clawbackCredits, credits, devLogin, json, ledger, pkg, post, uniqueEmail } from './helpers'
+
+isolateCreditSources()
 
 // wrangler.jsonc 的 ADMIN_EMAILS 默认包含此邮箱
 const ADMIN_EMAIL = 'admin@example.com'

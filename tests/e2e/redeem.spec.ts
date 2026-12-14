@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { ORIGIN, content, credits, devLogin, json, ledger, post, uniqueEmail } from './helpers'
+import { isolateCreditSources, ORIGIN, content, credits, devLogin, json, ledger, post, uniqueEmail } from './helpers'
+
+isolateCreditSources()
 
 type CodeRow = { code: string; used_count: number; max_uses: number; disabled_at: string | null }
 

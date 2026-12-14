@@ -1,84 +1,55 @@
-import { ARTICLES, site } from '#/config/site'
+import { useRouterState } from '@tanstack/react-router'
+import { PUBLIC_PATHS, site } from '#/config/site'
+import { articleMenus, toolGroups } from '#/lib/catalog'
 import { ASK_AI, askAiUrl } from '#/lib/ask-ai'
 import { CONSENT_OPEN_EVENT, CONSENT_REQUIRED } from '#/lib/consent'
-import { absoluteUrl, useContent } from '#/lib/i18n'
+import { absoluteUrl, stripLocale, useContent, useLocale, useLocalePath } from '#/lib/i18n'
 import { LanguageLinks } from './Nav'
-import { LocalLink, LogoMark } from './ui'
-
-// 页脚只列前几篇文章，其余从 /guides 进入
-const FOOTER_ARTICLES = 3
+import { LocalLink, BrandIcon } from './ui'
 
 export function Footer() {
   const c = useContent()
+  const lp = useLocalePath()
+  // 产品列保留工作区和价格。空栏目不显示，完整列表从每列末尾进入。
+  const free = toolGroups(c, useLocale()).find((group) => group.free)
+  const menus = articleMenus(c)
   const columns = [
-    {
-      title: c.footer.resources,
-      links: [
-        { to: '/guides', label: c.guides.nav },
-        ...ARTICLES.slice(0, FOOTER_ARTICLES).map((article) => ({ to: `/${article.slug}`, label: c.articles[article.key].title })),
-        { to: '/pricing', label: c.nav.pricing },
-        { to: '/contact', label: c.footer.contact },
-      ],
-    },
-    {
-      title: c.footer.legal,
-      links: [
-        { to: '/privacy-policy', label: c.footer.privacy },
-        { to: '/terms-of-service', label: c.footer.terms },
-        { to: '/refund-policy', label: c.footer.refund },
-        { to: '/report', label: c.footer.report },
-        ...(site.aiMetadata.enabled ? [{ to: '/verify' as const, label: c.footer.verify }] : []),
-      ],
-      // 启用 GA4 或 Clarity 时才有同意横幅，才需要“Cookie 设置”
-      cookieSettings: CONSENT_REQUIRED,
-    },
+    ...(free ? [{ title: free.title, links: free.links.slice(0, 3), href: lp('/free-tools'), all: c.catalog.allFree }] : []),
+    ...menus,
   ]
-  // 页脚两种模式下都是深色，颜色取主题的 --footer-bg / --footer-fg
   return (
     <footer className="site-footer bg-footer text-footer-fg">
-      <div className="container-page grid gap-12 py-16 md:grid-cols-[1.4fr_1fr_1fr]">
-        <div className="space-y-5">
-          <div className="flex items-center gap-2.5">
-            <LogoMark />
-            <span className="brand-name">{site.brandName}</span>
-          </div>
-          <p className="max-w-sm font-display text-lg leading-relaxed text-footer-fg/80 italic">{c.footer.statement}</p>
+      <div className="container-page footer-menu">
+        <div className="space-y-4">
+          <div className="flex items-center gap-2.5"><BrandIcon /><span className="brand-name">{site.brandName}</span></div>
+          <p className="max-w-xs leading-relaxed text-footer-fg/80">{c.footer.statement}</p>
           <LanguageLinks />
         </div>
+        <div className="footer-column">
+          <h2>{c.catalog.product}</h2>
+          <a href={lp('/') + '#create'}>{c.studio.workspace}</a>
+          <LocalLink to="/tools">{c.catalog.allTools}</LocalLink>
+          <a href={lp('/') + '#examples'}>{c.nav.examples}</a>
+          <LocalLink to="/pricing">{c.nav.pricing}</LocalLink>
+        </div>
         {columns.map((column) => (
-          <div key={column.title}>
-            {/* h2：页脚前面可能只有 H1（登录页、404），用 h3 会跳级 */}
-            <h2 className="eyebrow mb-4 text-footer-fg/60">{column.title}</h2>
-            <ul className="space-y-3 text-sm">
-              {column.links.map((link) => (
-                <li key={link.to}>
-                  <LocalLink to={link.to} className="text-footer-fg/85 hover:text-footer-fg">
-                    {link.label}
-                  </LocalLink>
-                </li>
-              ))}
-              {'cookieSettings' in column && column.cookieSettings ? (
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => window.dispatchEvent(new Event(CONSENT_OPEN_EVENT))}
-                    className="text-footer-fg/85 hover:text-footer-fg"
-                  >
-                    {c.consent.settings}
-                  </button>
-                </li>
-              ) : null}
-            </ul>
+          <div className="footer-column" key={column.href}>
+            <h2>{column.title}</h2>
+            {column.links.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}
+            <a href={column.href}>{column.all} →</a>
           </div>
         ))}
       </div>
       <AskAi />
-      <div className="border-t border-white/10">
-        <div className="container-page flex flex-col gap-2 py-6 text-xs text-footer-fg/55 sm:flex-row sm:justify-between">
-          <span>{c.footer.rights}</span>
-          <a href={`mailto:${site.supportEmail}`} className="hover:text-footer-fg">
-            {site.supportEmail}
-          </a>
+      <div className="border-t border-line">
+        <div className="container-page flex flex-wrap items-center gap-x-5 gap-y-3 py-6 footer-legal text-xs text-footer-fg/75">
+          <span className="mr-auto">{c.footer.rights}</span>
+          <LocalLink to="/privacy-policy">{c.footer.privacy}</LocalLink>
+          <LocalLink to="/terms-of-service">{c.footer.terms}</LocalLink>
+          <LocalLink to="/refund-policy">{c.footer.refund}</LocalLink>
+          <LocalLink to="/report">{c.footer.report}</LocalLink>
+          {site.aiMetadata.enabled ? <LocalLink to="/verify">{c.footer.verify}</LocalLink> : null}
+          {CONSENT_REQUIRED ? <button type="button" onClick={() => window.dispatchEvent(new Event(CONSENT_OPEN_EVENT))}>{c.consent.settings}</button> : null}
         </div>
       </div>
     </footer>
@@ -88,9 +59,12 @@ export function Footer() {
 // “问问 AI”：llms.txt 给 agent 读，几个按钮带预填提问打开各家 AI，看它们怎么介绍本站
 function AskAi() {
   const c = useContent()
-  const prompt = c.footer.askAiPrompt(absoluteUrl('/'), absoluteUrl('/llms.txt'))
+  // 仅传入当前语言的公开路径，账户、分享和支付页面回退到首页，不传查询参数。
+  const lp = useLocalePath()
+  const path = useRouterState({ select: (s) => stripLocale(s.location.pathname) })
+  const prompt = c.footer.askAiPrompt(absoluteUrl(lp(PUBLIC_PATHS.includes(path) ? path : '/')), absoluteUrl('/llms.txt'))
   return (
-    <div className="border-t border-white/10">
+    <div className="border-t border-line">
       <div className="container-page flex flex-col gap-4 py-8 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1.5 text-sm">
           <a href="/llms.txt" className="font-mono text-xs tracking-wide text-footer-fg/60 uppercase hover:text-footer-fg">

@@ -1,3 +1,4 @@
+import { Flag } from 'lucide-react'
 import { createFileRoute, useHydrated } from '@tanstack/react-router'
 import { CircleCheck } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -59,7 +60,8 @@ function ReportPage() {
   }
 
   return (
-    <div className="container-page max-w-2xl py-16">
+    <div className="support-page container-page max-w-2xl py-16">
+      <span className="page-symbol"><Flag /></span>
       <h1 className="font-display text-5xl">{t.title}</h1>
       <p className="mt-4 text-muted">{t.body}</p>
       <p className="mt-3 text-sm text-muted">

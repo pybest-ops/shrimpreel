@@ -59,7 +59,7 @@ test('页面下发 CSP Report-Only 和 Permissions-Policy，内联脚本都带�
 test('公开页、登录后生成和后台都没有 CSP 违规与水合错误；不带 nonce 的注入脚本会被报告', async ({ page }, testInfo) => {
   const { violations, problems } = await watch(page)
 
-  for (const path of ['/', '/zh', '/pricing', '/guides', articlePath('howTo'), '/sign-in', '/contact', '/report', '/privacy-policy']) {
+  for (const path of ['/', '/zh', '/pricing', '/guides', articlePath('howTo'), '/sign-in', '/report', '/privacy-policy']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }

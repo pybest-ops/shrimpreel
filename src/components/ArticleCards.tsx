@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react'
-import type { Article } from '#/config/site'
+import { articleUrlPath, site, type Article } from '#/config/site'
 import { useContent, useLocale } from '#/lib/i18n'
 import { LocalLink, formatDay } from './ui'
 
@@ -12,12 +12,14 @@ export function ArticleCards({ articles, headingLevel }: { articles: readonly Ar
     <ul className="grid gap-4 sm:grid-cols-2">
       {articles.map((article) => {
         const text = c.articles[article.key]
+        // 保留卡片裁切比例，同时提供真实图片尺寸。
+        const size = article.coverSize ?? site.seo.ogImageSize
         return (
           <li key={article.key}>
-            <LocalLink to={`/${article.slug}`} className="card group flex h-full flex-col overflow-hidden transition hover:border-fg/40">
+            <LocalLink to={articleUrlPath(article)} className="card group flex h-full flex-col overflow-hidden transition hover:border-fg/40">
               {/* 标题紧跟在后面，封面对读屏是重复信息，alt 留空 */}
               {article.cover ? (
-                <img src={article.cover} alt="" width={1200} height={630} loading="lazy" className="aspect-[1200/630] w-full border-b border-line object-cover" />
+                <img src={article.cover} alt="" width={size.width} height={size.height} loading="lazy" className="aspect-[1200/630] w-full border-b border-line object-cover" />
               ) : null}
               <div className="flex flex-1 flex-col gap-3 p-6">
                 <Heading className="font-display text-xl leading-snug group-hover:text-accent-text">{text.title}</Heading>

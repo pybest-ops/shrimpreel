@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { ORIGIN, credits, devLogin, json, pkg, post, uniqueEmail } from './helpers'
+import { isolateCreditSources, ORIGIN, credits, devLogin, json, pkg, post, uniqueEmail } from './helpers'
+
+isolateCreditSources()
 
 const STARTER = pkg('starter').credits
 const PARTY = pkg('party').credits

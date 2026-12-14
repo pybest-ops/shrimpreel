@@ -71,7 +71,7 @@ const modalityDefaults = {
   image: {
     keywords: [`${keyword} AI`, `AI image tool`, `${keyword} online`],
     articles: { trend: `${slug}-guide`, howTo: `how-to-use-${slug}` },
-    heroLayout: 'centered',
+    heroLayout: 'split',
     outputKind: 'image',
     inputKind: 'image',
     estimateUnit: 'image',
@@ -81,7 +81,7 @@ const modalityDefaults = {
   audio: {
     keywords: [`${keyword} AI`, `AI audio tool`, `${keyword} online`],
     articles: { trend: `${slug}-audio-guide`, howTo: `how-to-use-${slug}` },
-    heroLayout: 'centered',
+    heroLayout: 'split',
     outputKind: 'audio',
     inputKind: 'audio',
     estimateUnit: 'minute',
@@ -119,7 +119,7 @@ function replaceOnce(source, file, label, pattern, replacement) {
 // ---------- src/config/site.ts ----------
 const siteFile = 'src/config/site.ts'
 let siteSrc = readFileSync(siteFile, 'utf8')
-const topLevel = { keyword, brandName: brand, logoMark: logo, domain, supportEmail: email, trendPlatform: platform }
+const topLevel = { keyword, brandName: brand, logoMark: logo, logoImage: arg('logo') ? '' : site.logoImage, domain, supportEmail: email, trendPlatform: platform }
 for (const [key, value] of Object.entries(topLevel)) {
   siteSrc = replaceOnce(siteSrc, siteFile, `${key} = ${value}`, new RegExp(`(\\n  ${key}: )'(?:[^'\\\\]|\\\\.)*'`), `$1${q(value)}`)
 }
@@ -152,6 +152,13 @@ if (oldTemplateId !== templateId) {
     changes.push(`${siteFile}  styles[0].id 与 ${count - 1} 处关联引用 → ${templateId}`)
   }
 }
+// 视频站的落地页预选风格，避免继承图片站的放大模式。
+if (modality === 'video') {
+  siteSrc = siteSrc.replace(/(landing: true, )modeId: '[^']*'/g, `$1style: ${q(templateId)}`)
+  changes.push(`${siteFile}  视频落地页绑定风格 ${templateId}`)
+}
+// 新站的页面日期不能沿用母模板的更新日期。
+siteSrc = siteSrc.replace(/pageUpdatedAt: \{[^}]*\}/, (block) => block.replace(/'\d{4}-\d{2}-\d{2}'/g, q(date)))
 for (const [key, articleSlug] of Object.entries(articles)) {
   siteSrc = replaceOnce(siteSrc, siteFile, `articles[${key}].slug = ${articleSlug}`, new RegExp(`(\\{ key: '${key}', slug: )'[^']*'`), `$1${q(articleSlug)}`)
 }
@@ -228,7 +235,7 @@ if (write) {
 const oldKeyword = site.keyword
 const hardcoded = []
 if (oldKeyword !== keyword) {
-  for (const file of ['src/content/en.ts', 'src/content/zh.ts']) {
+  for (const file of ['src/content/en.ts', 'src/content/zh.ts', 'src/content/guides.ts']) {
     readFileSync(file, 'utf8')
       .split('\n')
       .forEach((line, i) => {
@@ -258,8 +265,8 @@ const modalityNotes =
 
 console.log(`
 接下来必须人工完成：
-1. 重写专属文案（避免模板站同质化）：src/content/en.ts 与 zh.ts 的 hero、tool.modes、tool.samples、whatIs、ideas、faq、articles.trend、articles.howTo。
-   首页正文要自然覆盖长尾词：${secondaryKeywords.join('、')}${hardcoded.length ? `\n   写死旧关键词 "${oldKeyword}" 的行：${hardcoded.join(', ')}` : ''}${extraArticles.length ? `\n   旧站的其他文章（${extraArticles.join('、')}）：重写，或从 site.articles 和两份文案里删掉` : ''}
+1. 重写专属文案（避免模板站同质化）：src/content/en.ts 与 zh.ts 的 hero、tool.modes、tool.samples、whatIs、ideas、faq、articles.howTo。指南列表与 articles.trend 只在 src/content/guides.ts 写英文。
+   首页正文要自然覆盖长尾词：${secondaryKeywords.join('、')}${hardcoded.length ? `\n   写死旧关键词 "${oldKeyword}" 的行：${hardcoded.join(', ')}` : ''}${extraArticles.length ? `\n   旧站的其他文章（${extraArticles.join('、')}）：重写，或从 site.articles 和对应文案里删掉` : ''}
 ${modalityNotes}
 4. Cloudflare 资源（把 database_id、KV id 写回 wrangler.jsonc）：
    npx wrangler d1 create ${name}

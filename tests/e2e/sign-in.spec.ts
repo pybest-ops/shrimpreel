@@ -114,6 +114,6 @@ test('生成器：没照片、没勾选协议时点主按钮只出提示；没�
   await expect(modal).toHaveCount(0)
   await expect(page).toHaveURL(`${ORIGIN}/`)
   // 单照片和多位置两种布局的预览都是 blob: 图片
-  await expect(page.getByTestId('generator').locator('img[src^="blob:"]')).toHaveCount(1)
+  await expect(page.getByTestId('generator').locator('.studio-stage img[src^="blob:"]')).toHaveCount(1)
   await expect(page.getByTestId('generator-buy')).toBeVisible()
 })

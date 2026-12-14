@@ -1,66 +1,146 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import { ChevronDown, Languages, LogOut, Menu, Moon, Sun, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
-import { LOCALE_META, LOCALES } from '#/config/site'
+import { BookOpen, BriefcaseBusiness, ChevronDown, Columns2, Gift, Images, Languages, LayoutGrid, LogOut, Menu, Moon, Sun, Tag, X, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent } from 'react'
+import { LOCALE_META, LOCALES, TOOLS, FREE_TOOLS, isEnglishOnlyPath } from '#/config/site'
 import { htmlLang, switchLocalePath, useContent, useLocale, useLocalePath } from '#/lib/i18n'
+import { articleMenus, toolGroups } from '#/lib/catalog'
 import { useSession } from '#/lib/session'
 import { SignInModal } from './SignInModal'
 import { LocalLink, Logo } from './ui'
 
+// 仅宽屏鼠标使用悬停。混合设备上的触摸操作仍按点击处理。
+function usesHover(pointerType: unknown) {
+  return pointerType === 'mouse' && window.matchMedia('(min-width: 64rem)').matches
+}
+
 export function Nav() {
   const c = useContent()
   const lp = useLocalePath()
+  // 工具链接沿用当前语言。
+  const locale = useLocale()
+  // 桌面和手机共用一份菜单。展开新栏目时收起上一个。
   const [open, setOpen] = useState(false)
+  const [panel, setPanel] = useState('')
+  const menu = useRef<HTMLDivElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  // 鼠标斜向移入浮层时，允许短暂离开按钮的边界。
+  const leaveTimer = useRef<number | undefined>(undefined)
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  useEffect(() => setOpen(false), [pathname])
+  const close = useCallback(() => { window.clearTimeout(leaveTimer.current); setOpen(false); setPanel('') }, [])
+  useEffect(close, [pathname, close])
+  useEffect(() => {
+    if (!open && !panel) return
+    // 鼠标点到其他区域、键盘移出菜单时关闭。
+    const outside = (event: Event) => {
+      if (!menu.current?.contains(event.target as Node) && !toggle.current?.contains(event.target as Node)) close()
+    }
+    // 悬停展开时焦点可能仍在正文，Escape 也要能关闭，不抢走正文焦点。
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      if (panel) {
+        if (menu.current?.contains(document.activeElement)) {
+          menu.current.querySelector<HTMLButtonElement>('button[aria-expanded=true]')?.focus()
+        }
+        setPanel('')
+      } else { close(); toggle.current?.focus() }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      window.clearTimeout(leaveTimer.current)
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open, panel, close])
 
-  const links = [
-    { href: `${lp('/')}#features`, label: c.nav.features },
-    { href: `${lp('/')}#examples`, label: c.nav.examples },
-    { href: lp('/guides'), label: c.guides.nav },
-    { href: lp('/pricing'), label: c.nav.pricing },
-  ]
+  // 有独立场景或对比栏目时，示例入口收进工具下拉框。
+  const groups = toolGroups(c, locale)
+  const sections = articleMenus(c)
+  const guides = sections.find((item) => item.key === 'guides')
+  const topics = sections.filter((item) => item.key !== 'guides')
+  const workspace = lp('/') + '#create'
+  const examples = lp('/') + '#examples'
+  // 只给一级入口配图标，下拉框内的快捷链接保留纯文字。
+  const link = (href: string, label: string, Icon?: LucideIcon) => (
+    <a href={href} aria-current={pathname === href ? 'page' : undefined}>
+      {Icon ? <Icon size={16} aria-hidden /> : null}{label}
+    </a>
+  )
+  // 桌面鼠标悬停展开。触屏、折叠菜单和键盘仍可主动切换。
+  const dropdown = (key: string, label: string, Icon: LucideIcon, content: ReactNode) => (
+    <div key={key} className="relative"
+      onPointerEnter={(event) => {
+        if (!usesHover(event.pointerType)) return
+        window.clearTimeout(leaveTimer.current)
+        setPanel(key)
+      }}
+      onPointerLeave={(event) => {
+        if (!usesHover(event.pointerType) || panel !== key) return
+        leaveTimer.current = window.setTimeout(() => setPanel(''), 150)
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget) && panel === key) setPanel('')
+      }}>
+      <button type="button" aria-expanded={panel === key} aria-controls={'menu-' + key}
+        onClick={(event) => {
+          // 较旧浏览器的 click 事件不提供 pointerType。
+          const pointer = 'pointerType' in event.nativeEvent ? event.nativeEvent.pointerType : window.matchMedia('(hover: hover)').matches ? 'mouse' : 'touch'
+          if (event.detail && usesHover(pointer)) return
+          setPanel(panel === key ? '' : key)
+        }}>
+        <Icon size={16} aria-hidden />{label}<ChevronDown size={14} aria-hidden />
+      </button>
+      <div className="nav-panel" id={'menu-' + key} hidden={panel !== key}>{content}</div>
+    </div>
+  )
 
   return (
     <header className="site-header sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
       <nav className="container-page flex h-16 items-center justify-between gap-4">
         <Logo />
-        <div className="hidden items-center gap-10 md:flex">
-          {links.map((link) => (
-            <a key={link.href} href={link.href} className="eyebrow text-fg/80 hover:text-fg">
-              {link.label}
-            </a>
-          ))}
+        <div ref={menu} className={`site-menu ${open ? 'flex' : 'hidden'} lg:flex`}
+          onClick={(event) => { if ((event.target as Element).closest('a')) close() }}>
+          {TOOLS.length === 1 ? link(workspace, c.studio.workspace, LayoutGrid) : dropdown('tools', c.catalog.tools, LayoutGrid, <>
+            <div className={groups.length === 2 ? 'nav-tools lg:grid lg:grid-cols-2' : ''}>
+              {groups.map((group) => (
+                <div className="nav-group" key={group.title}>
+                  {groups.length > 1 ? <p>{group.title}</p> : null}
+                  {group.links.slice(0, 4).map((item) => (
+                    <a key={item.href} href={item.href}>{item.label}</a>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <div className="nav-more">{link(lp('/tools'), c.catalog.allTools)}{link(workspace, c.studio.workspace)}{topics.length ? link(examples, c.nav.examples) : null}</div>
+          </>)}
+          {FREE_TOOLS.length ? link(lp('/free-tools'), c.catalog.freeTools, Gift) : null}
+          {!topics.length || TOOLS.length === 1 ? link(examples, c.nav.examples, Images) : null}
+          {topics.map((item) => dropdown(item.key, item.title, item.key === 'compare' ? Columns2 : BriefcaseBusiness, <>
+            {item.links.map((entry) => <a key={entry.href} href={entry.href}>{entry.label}</a>)}
+            <div className="nav-more">{link(item.href, item.all)}</div>
+          </>))}
+          {guides ? link(guides.href, guides.title, BookOpen) : null}
+          {link(lp('/pricing'), c.nav.pricing, Tag)}
+          <div className="mt-2 border-t border-line pt-2 empty:hidden lg:hidden"><LanguageLinks /></div>
         </div>
         <div className="flex items-center gap-1.5">
           <LanguageSwitcher />
           <ThemeToggle />
-          <div className="hidden md:block">
-            <AccountButton />
-          </div>
+          <AccountButton />
           <button
             type="button"
-            className="grid size-9 place-items-center rounded-full hover:bg-bg-soft md:hidden"
+            className="grid size-9 place-items-center rounded-full hover:bg-bg-soft lg:hidden"
+            ref={toggle}
             aria-label={c.nav.menu}
             aria-expanded={open}
-            onClick={() => setOpen((v) => !v)}
+            onClick={() => open ? close() : setOpen(true)}
           >
             {open ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
         </div>
       </nav>
-      {open ? (
-        <div className="border-t border-line bg-bg md:hidden">
-          <div className="container-page flex flex-col gap-4 py-5">
-            {links.map((link) => (
-              <a key={link.href} href={link.href} className="eyebrow" onClick={() => setOpen(false)}>
-                {link.label}
-              </a>
-            ))}
-            <AccountButton />
-          </div>
-        </div>
-      ) : null}
     </header>
   )
 }
@@ -93,7 +173,7 @@ function AccountButton() {
         <button
           type="button"
           onClick={() => setSignInRedirect(`${location.pathname}${location.search}${location.hash}`)}
-          className="eyebrow px-2 py-2 hover:text-accent-text"
+          className="btn-ghost ml-2 px-5 py-2"
           data-testid="nav-sign-in"
         >
           {c.nav.signIn}
@@ -110,23 +190,26 @@ function AccountButton() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pr-3 pl-1 text-sm"
+        className="nav-account flex items-center justify-center gap-2 rounded-full text-sm max-lg:size-11 lg:border lg:border-line lg:bg-card lg:py-1 lg:pr-3 lg:pl-1"
+        aria-label={`${c.dashboard.title} · ${c.nav.credits(user.credits)}`}
         aria-expanded={open}
         data-testid="account-menu"
       >
         {user.avatarUrl ? (
-          <img src={user.avatarUrl} alt="" className="size-7 rounded-full" referrerPolicy="no-referrer" />
+          <img src={user.avatarUrl} alt="" className="size-8 rounded-full lg:size-7" referrerPolicy="no-referrer" />
         ) : (
-          <span className="grid size-7 place-items-center rounded-full bg-ink text-xs font-semibold text-ink-fg">{initial}</span>
+          <span className="grid size-8 place-items-center rounded-full bg-ink text-xs font-semibold text-ink-fg lg:size-7">{initial}</span>
         )}
-        <span className="font-medium" data-testid="nav-credits">
+        <span className="hidden font-medium lg:inline" data-testid="nav-credits">
           {c.nav.credits(user.credits)}
         </span>
-        <ChevronDown className="size-4 text-muted" />
+        <ChevronDown className="hidden size-4 text-muted lg:block" />
       </button>
       {open ? (
         <div className="card absolute right-0 z-50 mt-2 w-56 overflow-hidden p-1.5 shadow-lg">
           <p className="truncate px-3 py-2 text-xs text-muted">{user.email}</p>
+          {/* 手机顶栏只显示头像，完整余额放在账户信息下方。 */}
+          <p className="nav-balance mb-1 border-b border-line px-3 pb-3 text-sm font-semibold lg:hidden">{c.generator.balance(user.credits)}</p>
           {[
             { to: '/dashboard', label: c.nav.dashboard },
             { to: '/dashboard/billing', label: c.nav.billing },
@@ -183,6 +266,7 @@ export function useLocaleLinks() {
   const current = useLocale()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const search = useRouterState({ select: (s) => s.location.searchStr })
+  if (isEnglishOnlyPath(pathname)) return []
   return LOCALES.map((locale) => ({
     locale,
     current: locale === current,
@@ -220,8 +304,9 @@ export function LanguageSwitcher() {
     }
   }, [open])
 
+  if (!links.length) return null
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative hidden lg:block" ref={ref}>
       <button
         type="button"
         aria-label={c.nav.language}
@@ -257,6 +342,7 @@ export function LanguageSwitcher() {
 export function LanguageLinks() {
   const c = useContent()
   const links = useLocaleLinks()
+  if (!links.length) return null
   return (
     <nav aria-label={c.nav.language} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
       <Languages className="size-4" aria-hidden />

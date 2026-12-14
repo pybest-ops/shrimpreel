@@ -2,7 +2,9 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { DISPLAY_STYLES, STYLES, TOOL_MODES, TOOL_SAMPLES, calculateModeCredits, defaultStyle, defaultToolMode, featuredStyle, formatPrice, site, styleDurations, stylePhotoCount } from '#/config/site'
-import { LONGEST, ORIGIN, PHOTO, SHORTEST, buyPackage, credits, devLogin, json, ledger, pkg, post, uniqueEmail, uploadPhoto } from './helpers'
+import { isolateCreditSources, LONGEST, ORIGIN, PHOTO, SHORTEST, buyPackage, credits, devLogin, json, ledger, pkg, post, uniqueEmail, uploadPhoto } from './helpers'
+
+isolateCreditSources()
 
 type Generation = { id: string; status: string; videoUrl: string | null; templateId: string }
 
@@ -310,6 +312,24 @@ test.describe('工具站首页与内置示例试跑', () => {
     await expect(page.getByTestId(`showcase-${sample.id}`)).toBeVisible()
     if (sample.kind === 'image') {
       await expect(page.getByTestId(`showcase-${sample.id}`).getByTestId('image-compare')).toBeVisible()
+      // 浏览不同样例不应切换处理模式，退出大图后键盘能继续操作工具栏
+      const stage = page.locator('.studio-stage')
+      const scenes = stage.locator('.sample-strip button[aria-pressed]')
+      const activeMode = page.locator('.mode-option[aria-checked=true]')
+      const initialMode = await activeMode.count() ? await activeMode.getAttribute('data-testid') : null
+      if (await scenes.count() > 1) await scenes.nth(1).click()
+      if (initialMode) await expect(activeMode).toHaveAttribute('data-testid', initialMode)
+      await expect(page.getByTestId('generator')).toHaveAttribute('data-selected', 'false')
+      await stage.getByTestId(`preview-sample-${sample.id}`).click()
+      await stage.getByRole('button', { name: 'Side by side' }).click()
+      await expect(stage.getByRole('slider')).toBeHidden()
+      const expand = stage.getByRole('button', { name: 'Full screen', exact: true })
+      await expand.click()
+      await expect(stage.getByRole('dialog')).toBeVisible()
+      await stage.getByRole('button', { name: 'Slider' }).click()
+      await expect(stage.getByRole('slider')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(expand).toBeFocused()
     }
 
     // 点工作台内置示例按钮：拉取真实示例文件并走完整的上传 → 队列 → 生成链路

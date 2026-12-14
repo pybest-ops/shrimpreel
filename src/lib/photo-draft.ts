@@ -13,6 +13,9 @@ export type PhotoDraft = {
   seats?: Record<string, { file: Blob; name: string; type: string }>
   styleId: string
   durationId: string
+  // 工具模式的计费档位和输入时长，兼容旧草稿
+  tierId?: string | null
+  durationSeconds?: number | null
   consent: boolean
   savedAt: number
 }

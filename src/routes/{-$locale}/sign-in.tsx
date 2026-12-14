@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { SignInPanel } from '#/components/SignInPanel'
-import { LogoMark } from '#/components/ui'
+import { BrandIcon } from '#/components/ui'
 import { getContent, localeFromParam, pageHead, useContent, useLocalePath } from '#/lib/i18n'
 import { safeRedirectPath } from '#/lib/redirect'
 import { useSession } from '#/lib/session'
@@ -39,7 +39,7 @@ function SignInPage() {
   return (
     <div className="container-page grid max-w-md place-items-center py-20">
       <div className="card w-full space-y-6 p-8 text-center">
-        <LogoMark className="mx-auto size-12 text-base" />
+        <BrandIcon className="mx-auto size-12 text-base" />
         <div className="space-y-2">
           <h1 className="font-display text-3xl">{t.title}</h1>
           <p className="text-sm text-muted">{t.body}</p>

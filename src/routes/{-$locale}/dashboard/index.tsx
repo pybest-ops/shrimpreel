@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Download, Music2, Share2, Trash2 } from 'lucide-react'
+import { Files, Download, Music2, Share2, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { AiBadge, ErrorText, Spinner, StatusPill, formatDate } from '#/components/ui'
+import { track } from '#/lib/attribution'
 import { site } from '#/config/site'
 import { api, errorCode, isActiveGeneration, type Generation, type GenerationOutput } from '#/lib/api'
 import { useContent, useLocale, useLocalePath } from '#/lib/i18n'
@@ -112,7 +113,13 @@ function FilesPage() {
   }
 
   if (!items) return error ? <ErrorText code={error} /> : <Spinner className="size-5" />
-  if (!items.length) return <p className="text-muted">{d.empty}</p>
+  if (!items.length) return (
+    <div className="card grid justify-items-center gap-5 px-6 py-16 text-center">
+      <Files className="size-10 text-accent" />
+      <p className="max-w-md text-muted">{d.empty}</p>
+      <a href={`${lp('/')}#create`} className="btn-primary">{d.newVideo}</a>
+    </div>
+  )
 
   const isVideoGrid = site.tool.outputKind === 'video'
 
@@ -124,7 +131,9 @@ function FilesPage() {
         data-testid="video-list"
       >
         {items.map((g) => {
-          const outputs = resolvedOutputs(g)
+          // 到期或下架后不保留失效的下载入口
+          const outputs = g.expired || g.removed ? [] : resolvedOutputs(g)
+          const soon = g.expiresAt && !g.expired && !g.removed && Date.parse(g.expiresAt) - Date.now() <= 3 * 86400_000
           const primary = outputs[0] ?? null
           const isVideo = primary?.kind === 'video'
           const isImage = primary?.kind === 'image'
@@ -201,16 +210,21 @@ function FilesPage() {
                 </div>
                 {g.fileName && !isAudio ? <p className="truncate text-xs font-medium text-fg">{g.fileName}</p> : null}
                 <p className="text-xs text-muted">{formatDate(g.createdAt, locale)}</p>
-                {g.expiresAt ? <p className="text-xs text-muted">{d.expiresOn(formatDate(g.expiresAt, locale))}</p> : null}
+                {soon ? <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">{c.studio.soon}</p> : null}
+                {g.expiresAt && !g.expired && !g.removed ? <p className="text-xs text-muted">{d.expiresOn(formatDate(g.expiresAt, locale))}</p> : null}
                 {g.status === 'failed' && g.refunded ? <p className="text-xs text-emerald-700 dark:text-emerald-400">{d.refundedNote}</p> : null}
                 {!isActiveGeneration(g) ? (
                   <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                    {!g.removed && (g.expired || g.status === 'failed') ? (
+                      <a href={`${lp('/')}#create`} className="btn-primary px-3 py-1.5 text-xs">{d.newVideo}</a>
+                    ) : null}
                     {outputs.map((out) => (
                       <a
                         key={out.key}
                         href={`${out.url}?download=1`}
-                        className="btn-ghost px-3 py-1.5 text-xs"
+                        className="btn-primary px-3 py-1.5 text-xs"
                         download
+                        onClick={() => track('result_download', { kind: out.kind })}
                         data-testid={outputs.length === 1 ? 'output-download' : `output-download-${out.key}`}
                       >
                         <Download className="size-3.5" /> {outputs.length > 1 ? out.label : d.download}

@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext } from '@playwright/test'
-import { ORIGIN, PHOTO, SHORTEST, buyPackage, credits, devLogin, json, pkg, post, uniqueEmail, uploadPhoto } from './helpers'
+import { isolateCreditSources, ORIGIN, PHOTO, SHORTEST, buyPackage, credits, devLogin, json, pkg, post, uniqueEmail, uploadPhoto } from './helpers'
+
+isolateCreditSources()
 
 const STARTER = pkg('starter').credits
 const SHORT = SHORTEST.credits

@@ -1,5 +1,6 @@
 /* 只扫描 src/：默认会扫整个仓库，README、docs 里像类名的词会被编进 CSS，dev 下改文档还会让页面整页刷新 */
 @import 'tailwindcss' source('.');
+@import './studio.css';
 /* 字体和它的许可证文本不是代码，许可证里的英文单词会被当成类名 */
 @source not './assets';
 

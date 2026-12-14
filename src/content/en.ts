@@ -1,6 +1,7 @@
 // 英文文案。所有关键词/品牌通过 site 配置插值，上新词时通常只需改 site.ts；
 // 文章与 FAQ 建议按新趋势重写，保证内容原创、贴合关键词。
 import type { ArticleKey, PricingEstimate, site as Site } from '#/config/site'
+import { englishGuides } from './guides.ts'
 
 type S = typeof Site
 type StyleId = S['styles'][number]['id']
@@ -15,20 +16,28 @@ export type ArticleMedia = {
   src: string
   alt: string
   caption: string
-  width: number
-  height: number
-} & ({ type: 'image' } | { type: 'video'; poster: string })
-// faq 可选：有就在正文后渲染折叠问答，并输出 FAQPage 结构化数据
+  summary?: string
+} & (
+  | { type: 'image'; width: number; height: number }
+  | { type: 'compare'; beforeSrc: string; beforeAlt: string; width: number; height: number }
+  | { type: 'audio' }
+  | { type: 'video'; poster: string; width: number; height: number; captions?: { src: string; lang: string; label: string }; uploadedAt?: string }
+)
+// faq 可选：有就在正文后展示完整问答，并输出 FAQPage 结构化数据
 // 文章段落可选的表格（对比、规格），渲染在该段落的文字之后；第一列作为行标题
 export type ArticleTable = { head: string[]; rows: string[][] }
 // seoTitle 只覆盖搜索标题，页面 H1 仍显示完整文章问题。
-// steps 只在风格落地页（site.articles 的 landing）用：替换首页的三步流程，写本风格的上传要求和档位；双人风格的落地页必须写（tests/unit/styles.test.ts 核对）
+// steps 只在工具落地页（site.articles 的 landing）用：替换首页的三步流程，写本风格的上传要求和档位；双人风格的落地页必须写（tests/unit/styles.test.ts 核对）
 export type ArticleContent = {
+  // 导航和页脚可使用比文章标题更短的文字。
+  navTitle?: string
   title: string
   seoTitle?: string
   description: string
+  // 标题后的第一段直接回答问题，封面说明和内链文字按语言提供。
   intro: string
-  sections: Array<{ h: string; p: string[]; media?: ArticleMedia[]; table?: ArticleTable }>
+  coverAlt?: string
+  sections: Array<{ h: string; p: string[]; links?: Array<{ article: ArticleKey; label: string }>; media?: ArticleMedia[]; table?: ArticleTable }>
   faq?: Array<{ q: string; a: string }>
   steps?: Array<{ title: string; body: string }>
 }
@@ -41,6 +50,10 @@ type WithWithoutBlock = { eyebrow: string; title: string; without: string; with:
 type SpecsBlock = { eyebrow: string; title: string; rows: Array<{ label: string; value: string }> }
 
 export function en(s: S) {
+  // 列表和普通文章统一指向英文内容。
+  const guides = englishGuides(s)
+  // 工作台和指南共用时长取整与最低消费说明。
+  const minuteRate = (rate: number, min: number) => `${rate} credits per started minute · minimum ${min} credits`
   const k = s.keyword
   // 是否在卖订阅（site.subscriptionsEnabled 且有套餐），决定订阅相关文案是否出现
   const subs = s.subscriptionsEnabled && s.plans.length > 0
@@ -66,20 +79,24 @@ export function en(s: S) {
   const uploadMb = Math.round(s.tool.input.maxBytes / 1024 / 1024)
   // 每种风格的展示名和一句话介绍；site.styles 加风格时这里补一项（缺了 typecheck 报错），zh.ts 同
   const styles: Record<StyleId, StyleCopy> = {
-    'neon-shuffle-v1': { name: `${k} Enhance`, tagline: 'Sharp details and natural textures in one click.' },
+    [s.styles[0].id]: { name: `${k} Enhance`, tagline: 'Sharp details and natural textures in one click.' },
   }
   const toolModes: Record<ToolModeId, ToolModeCopy> = {
-    enhance: { name: 'Smart Enhance', tagline: 'Clean blur, compression noise and soft edges.' },
-    'upscale-4x': { name: '4x Upscale', tagline: 'Enlarge low-res images up to 4x for print or web.' },
+    enhance: { name: 'Smart Enhance', tagline: 'Reduce blur and compression noise.' },
+    'upscale-4x': { name: '4x Upscale', tagline: 'Enlarge images for print or web.' },
   }
   const toolSamples: Record<ToolSampleId, ToolSampleCopy> = {
     portrait: {
-      title: 'Portrait clarity',
-      caption: 'Recover fine facial detail and crisp lighting from a compressed photo.',
+      title: 'Portrait',
+      caption: 'Move the slider across the eyes to compare eyelashes and backlit strands of hair.',
     },
     product: {
-      title: 'Product & texture detail',
-      caption: 'Sharpen edges and upscale low-resolution shots ready for storefronts.',
+      title: 'Product',
+      caption: 'Look at the grain of the ear pads and the reflection on the metal rim.',
+    },
+    landscape: {
+      title: 'Landscape',
+      caption: 'Compare distant ridgelines, pine needles and the grain of the timber.',
     },
   }
   return {
@@ -87,6 +104,32 @@ export function en(s: S) {
     tool: {
       modes: toolModes,
       samples: toolSamples,
+    },
+    studio: {
+      reward: (n: number, balance: number) => `Welcome bonus +${n} · Balance: ${balance} credits`,
+      workspace: 'Workspace',
+      drop: 'Drop your file here',
+      paste: 'Drag & drop or paste an image',
+      preview: 'Preview',
+      drag: 'Drag to compare',
+      split: 'Slider',
+      paired: 'Side by side',
+      expand: 'Full screen',
+      closeView: 'Exit full screen',
+      useSample: 'Use sample',
+      zoom: 'Zoom in',
+      fit: 'Fit to view',
+      restore: 'Draft restored',
+      clear: 'Clear file',
+      recent: 'Recent files',
+      all: 'View all',
+      soon: 'Expires soon',
+      reuse: 'Process this file again',
+      retry: 'Review and retry',
+      leave: 'You can leave this page and check progress in My files.',
+      or: 'or',
+      contents: 'On this page',
+      check: 'Check your file and options, or contact support if this continues.',
     },
     showcase: {
       before: 'Before',
@@ -99,13 +142,11 @@ export function en(s: S) {
     meta: {
       // 首页 title 不加品牌后缀：品牌通常已含关键词，控制在 60 字符内（seo:check 会校验）
       homeTitle: `${b} – AI Image Enhancer & Upscaler Online`,
-      homeDescription: `Sharpen blurry photos and upscale images online with ${b}. Fast AI image enhancer and photo restoration in your browser. ${subs ? 'Buy credits once or subscribe monthly.' : 'Pay per run with credits that never expire.'}`,
+      homeDescription: `Sharpen blurry photos and upscale images online with ${b}. Enhance portraits and product photos online. ${subs ? 'Buy credits once or subscribe monthly.' : 'Pay per run with credits that never expire.'}`,
       pricingTitle: `Pricing – ${b}`,
       pricingDescription: subs
         ? `Credit packs and monthly or yearly plans for ${b}. Pack credits never expire, cancel a plan anytime, failed jobs are refunded automatically.`
         : `Simple credit packs for ${b}. Pay once, credits never expire, failed jobs are refunded automatically.`,
-      contactTitle: `Contact – ${b}`,
-      contactDescription: `Questions about billing, refunds, a failed job or partnerships? Reach the ${b} team, we usually reply within one business day.`,
       signInTitle: `Sign in – ${b}`,
       dashboardTitle: `My files – ${b}`,
       privacyDescription: `How ${b} collects, uses and protects the files and account data behind your ${b} workspace.`,
@@ -120,6 +161,15 @@ export function en(s: S) {
     },
     alt: {
       inputPhoto: `Example input image for ${b}`,
+    },
+    catalog: {
+      product: 'Product', tools: 'Tools', allTools: 'All tools', paid: 'Uses credits', free: 'Free',
+      freeTools: 'Free Tools', allFree: 'All free tools', from: (n: number) => `From ${n} credits`,
+      allGuides: 'All guides', related: 'Related pages',
+      'use-cases': { title: 'Use Cases', all: 'All use cases', intro: `Find the right ${b} tool for your project and see how to use it.` },
+      compare: { title: 'Compare', all: 'All comparisons', intro: `Compare ${b} with other tools by features, output quality and cost.` },
+      toolsIntro: `Choose a ${b} tool to open its workspace. Check the credit cost before you start.`,
+      freeIntro: `Choose a free ${b} tool and open its workspace. These tools use no credits.`,
     },
     nav: {
       features: 'Features',
@@ -137,53 +187,55 @@ export function en(s: S) {
       menu: 'Menu',
     },
     hero: {
-      title: `${b} – AI Image Enhancer & Upscaler`,
-      subtitle: `Upload any blurry, compressed or low-resolution image and restore crisp detail in seconds. Built for portraits, product shots and everyday photo restoration.`,
-      badge: `Online AI Image Tool · ${uploadTypes}`,
+      title: `${k} AI Image Enhancer`,
+      subtitle: `Sharpen blurry photos, bring out fine details and upscale up to 4×.`,
+      badge: { image: 'Details worth a closer look', audio: 'Every detail deserves to be heard', video: 'Every frame worth a second look' }[s.tool.outputKind],
       original: 'Original',
       aiVersion: 'Enhanced',
-      chips: [`${uploadTypes} up to ${uploadMb} MB`, 'No visible watermark', uploadDays > 0 ? `Auto-deleted in ${uploadDays} days` : 'Private storage'],
-      creditNote: 'Sample visuals are placeholders included with the starter template.',
+      chips: ['Private files', uploadDays > 0 ? `Uploads deleted after ${uploadDays} days` : 'Delete anytime', 'Credits back on failed jobs'],
+      creditNote: `Illustrative demo`,
     },
     generator: {
       // 只给读屏用（sr-only），不放关键词，避免隐藏文字堆词
       title: 'Run the tool',
-      stepPhoto: 'Upload your image',
-      dropTitle: 'Drop an image here or click to browse',
+      stepPhoto: s.tool.input.kind === 'image' ? 'Upload image' : 'Upload file',
+      dropTitle: s.tool.input.kind === 'audio' ? 'Choose audio' : s.tool.input.kind === 'video' ? 'Choose video' : 'Choose image',
       dropHint: `${uploadTypes} · up to ${uploadMb} MB`,
-      guidance: `Upload a clear ${uploadTypes} file up to ${uploadMb} MB, or pick a sample below to test the full processing queue.`,
-      trySampleLabel: 'No file handy? Try a sample:',
-      change: 'Change image',
+      guidance: `Choose a file to preview it here.`,
+      trySampleLabel: `Try a sample`,
+      change: 'Change file',
       photoLeft: 'Image 1',
       photoRight: 'Image 2',
       duoGuidance: 'This mode uses two images: upload one image per slot.',
       uploading: 'Uploading…',
       uploaded: 'File ready',
-      stepStyle: 'Mode',
+      stepStyle: `Processing mode`,
       stepLength: 'Quality & tier',
       seconds: (n: number) => `${n} s`,
       full: 'full',
+      perMinute: (n: number) => `${n} credits/min`,
+      minuteRate,
       creditsLabel: (n: number) => `${n} credits`,
-      consent: 'I own this file or have permission to process it, and it follows our acceptable use policy.',
+      consent: `I have permission to process this file and agree to the usage rules.`,
       consentSeats: 'I own every uploaded file or have permission to process them, and they follow our acceptable use policy.',
       optional: 'Optional',
       addPhoto: 'Add an image',
       removePhoto: 'Remove image',
-      ctaSignUp: 'Sign up free and start',
+      ctaSignUp: `Sign in to continue`,
       ctaGenerate: (n: number) => `Process now · ${n} credits`,
       ctaBuy: 'Get credits to continue',
       ctaBuyPack: (credits: number, price: string) => `Get ${credits} credits · ${price}`,
       seePacks: 'See all packs',
       balance: (n: number) => `Balance: ${n} credits`,
       needMore: (n: number) => `You need ${n} more credits for this option.`,
-      needPhoto: 'Please upload an image or pick a sample first.',
+      needPhoto: 'Choose a file or a sample first.',
       needConsent: 'Please confirm file rights first.',
       // 生成器的登录弹窗
       signInTitle: 'Sign in to start',
       signInBody: 'Your selected file and options stay ready while you sign in.',
       close: 'Close',
       queued: 'In the queue…',
-      processing: 'Processing your file. This usually finishes shortly; you can leave this page.',
+      processing: `Processing your file…`,
       succeeded: 'Your result is ready',
       failed: 'This job failed.',
       refunded: 'The credits have been returned to your balance.',
@@ -192,9 +244,9 @@ export function en(s: S) {
       makeAnother: 'Process another',
       aiNotice: 'This output is AI-generated. Review before commercial publication.',
       expiresOn: (date: string) => `Download it before ${date}. Outputs are deleted automatically after that.`,
-      draftKept: 'Your file and choices are kept while you sign in.',
+      draftKept: `Drafts stay in this browser for up to 24 hours.`,
       guestPrice: (credits: number, price: string) => `This run uses ${credits} credits · packs from ${price}`,
-      phoneOpen: 'Image on your phone? Scan to upload',
+      phoneOpen: `Upload from phone`,
       phoneTitle: 'Upload from your phone',
       phoneHelp: 'Point your phone camera at the code and open the link, then pick or take a photo. No sign-in needed on your phone.',
       phoneWaiting: 'Waiting for your file…',
@@ -213,8 +265,8 @@ export function en(s: S) {
     },
     madeWith: {
       eyebrow: 'Before & After',
-      title: 'Drag to compare original vs. enhanced',
-      body: `See how ${b} restores sharp edges and clean detail without harsh halos. Click any sample to load it into the workspace and run the real pipeline.`,
+      title: 'See the details that get lost',
+      body: 'Drag to compare two versions of each photo. Viewing these demos uses no credits.',
       photoLabel: 'Original',
       resultLabel: 'Enhanced',
     },
@@ -242,11 +294,11 @@ export function en(s: S) {
     // 首页关键词区块（one-page SEO）
     howTo: {
       eyebrow: 'How it works',
-      title: `How to enhance images with ${b} in 3 steps`,
+      title: `Three steps to a clearer image`,
       steps: [
-        { title: 'Upload an image or pick a sample', body: `Drop a ${uploadTypes} file up to ${uploadMb} MB into the workspace—or click a built-in sample.` },
-        { title: 'Choose your output tier', body: 'Select the enhancement level or resolution option that fits your project.' },
-        { title: 'Process and download', body: 'Wait a moment while the queue finishes, inspect the result and download without a watermark.' },
+        { title: 'Upload an image or pick a sample', body: `Drop a ${uploadTypes} file up to ${uploadMb} MB into the workspace or select “Use sample” below the preview.` },
+        { title: 'Choose a processing mode', body: 'Enhance a blurry photo or upscale it for a larger print. Check the credit cost before you start.' },
+        { title: 'Compare and download', body: 'Zoom in to check details side by side, then download your result now or later from My Files.' },
       ],
       cta: 'Try it in the workspace',
       guide: 'Read the step-by-step guide',
@@ -255,8 +307,8 @@ export function en(s: S) {
       eyebrow: 'About the tool',
       title: `What is ${b}?`,
       paragraphs: [
-        `${b} is a browser-based AI image enhancer and AI image upscaler built for fast, repeatable photo restoration. Whether you are rescuing a compressed portrait, cleaning up an e-commerce product shot or enlarging a graphic for print, the pipeline runs asynchronously in the cloud so your device never slows down.`,
-        `Unlike subscription-only suites, ${b} uses transparent credit packs that never expire, stores files privately with automatic cleanup, and refunds credits automatically if a job ever fails.`,
+        `${b} is an online AI image enhancer and upscaler. Reduce blur and compression noise in photos, or enlarge a product shot for your store or a print.`,
+        `Choose a mode to see the credit cost upfront. Processing continues in the cloud if you close the tab. Find the result later in My Files.`,
       ],
       guide: `Read the full ${k} guide`,
     },
@@ -275,15 +327,15 @@ export function en(s: S) {
     } as SpecsBlock | null,
     features: {
       eyebrow: 'Features',
-      title: `Built for fast, reliable ${k} workflows`,
+      title: `Your files, from upload to download`,
       items: [
-        { title: 'One-click enhancement', body: 'Drop a file or pick a sample—no sliders, layers or desktop installs required.' },
-        { title: 'Fast cloud queue', body: 'Jobs run asynchronously in the cloud with live status updates and history saved to your account.' },
-        { title: 'Clean before & after preview', body: 'Inspect fine detail side by side before downloading your finished file.' },
+        { title: 'Work in your browser', body: 'Drop in a file, paste an image or upload from your phone without installing an app.' },
+        { title: 'Keep working', body: 'Close the tab while your image processes. Check progress in My Files.' },
+        { title: 'Compare details', body: 'Inspect fine detail side by side before downloading your finished file.' },
         { title: 'No watermark', body: 'Download clean files ready for storefronts, decks, print or social media.' },
         { title: 'Private by default', body: `Uploads are stored privately, used only for your job and ${photoRetention}.` },
         {
-          title: 'Fair billing',
+          title: 'Failed jobs refunded',
           body: subs
             ? 'Credit packs never expire and plans can be canceled anytime. If a job fails, the credits go straight back to your balance.'
             : 'Credits never expire. If a job fails, the credits go straight back to your balance.',
@@ -302,11 +354,11 @@ export function en(s: S) {
     },
     pricing: {
       eyebrow: 'Pricing',
-      title: subs ? `${b} Pricing: Pay as You Go or Subscribe` : `${b} Pricing: Pay Once, Use Whenever`,
+      title: `${b} pricing`,
       subtitle: subs
         ? 'Buy a credit pack that never expires, or subscribe for a fresh monthly credit allowance.'
         : 'Simple credit packs with no subscription and no expiry.',
-      popular: 'Most popular',
+      popular: 'Recommended',
       // 锚定价（site.packages[].anchorPriceCents）的划线原价和折扣
       was: 'Regular price',
       save: (percent: number) => `Save ${percent}%`,
@@ -316,6 +368,7 @@ export function en(s: S) {
       paused: 'Payments opening soon',
       pausedNote: 'We’re finishing setup with our payment partner, so purchases aren’t open yet. Check back soon.',
       // 单积分价格按实际收费周期计算，四位小数为近似展示值。
+      imageCount: (n: number) => `${n} ${n === 1 ? 'image' : 'images'}`,
       perCredit: (price: string) => `About ${price} / credit`,
       credits: (n: number) => `${n} credits`,
       estimate: ({ count, unit }: { count: number; unit: PricingEstimate['unit'] }) => {
@@ -330,8 +383,18 @@ export function en(s: S) {
       },
       makes: (items: { videos: number; seconds: number }[]) =>
         `Makes ${items.map((i) => `${i.videos} × ${i.seconds}s`).join(' or ')} ${items.length === 1 && items[0]!.videos === 1 ? 'video' : 'videos'}`,
-      bullets: ['Credits never expire', 'All processing modes', 'Clean download, no watermark', 'Automatic refund on failed jobs'],
+      bullets: ['Credits never expire', 'All processing modes', 'Clean download, no watermark', 'Credits returned for failed jobs'],
       note: 'Prices in USD. Taxes are calculated at checkout by our payment partner.',
+      waffo: {
+        title: 'Secure checkout',
+        preview: 'Preview only · No real charges',
+        description: 'Waffo processes payments as the merchant of record. You enter your card details on Waffo’s encrypted checkout page. We never receive or store your full card number.',
+        encrypted: 'Encrypted payment',
+        cards: 'Card details handled by Waffo',
+        credits: 'Credits returned if processing fails',
+        visa: 'VISA', mastercard: 'Mastercard', applePay: 'Apple Pay', googlePay: 'Google Pay',
+        availability: 'Available methods vary by region and device.',
+      },
       // 价格页底部的教程链接
       guide: `Before you buy: how to get the best results with ${b}`,
       packages: {
@@ -357,43 +420,55 @@ export function en(s: S) {
     },
     faq: {
       title: 'Questions, answered',
-      body: 'Still unsure? Our team replies within one business day.',
-      cta: 'Contact support',
-      items: [
+      groups: [
         {
-          q: `What is ${b}?`,
-          a: `${b} is an online AI image enhancer and upscaler that restores sharp detail from blurry or low-resolution photos right in your browser.`,
-          guide: { article: 'trend', label: `How ${b} enhances images` },
+          title: 'Using the tool',
+          items: [
+            {
+              q: `What is ${b}?`,
+              a: `${b} is an online AI image enhancer and upscaler that restores sharp detail from blurry or low-resolution photos right in your browser.`,
+              guide: { article: 'trend', label: `When to enhance or upscale an image` },
+            },
+            {
+              q: 'Which files work best?',
+              a: `Any ${uploadTypes} image up to ${uploadMb} MB. For best results, choose the original file rather than a screenshot.`,
+              guide: { article: 'howTo', label: `Tips for sharper results with ${b}` },
+            },
+            { q: 'How long does processing take?', a: 'Most jobs finish quickly in our cloud queue. You can close the page and download finished results anytime from My files.' },
+            { q: 'Can I test it before uploading my own file?', a: 'Drag the slider to compare sample details without using credits. Processing a sample uses the credits shown for your mode.' },
+          ] as FaqItem[],
         },
         {
-          q: 'Which files work best?',
-          a: `Any ${uploadTypes} image up to ${uploadMb} MB. Even compressed portraits and product shots improve noticeably without heavy retouching.`,
-          guide: { article: 'howTo', label: `Tips for sharper results with ${b}` },
+          title: 'Credits and billing',
+          items: [
+            {
+              q: 'How do credits work?',
+              a: subs
+                ? 'Credits from packs never expire; subscription credits are added every month and expire at the end of that month. Jobs use the credits that expire soonest first, and credits are refunded automatically if a job fails.'
+                : 'Credits are bought in packs, never expire and are refunded automatically if a job fails.',
+            },
+            ...(subs
+              ? [{ q: 'How do I cancel my subscription?', a: 'Open My account → Billing and choose Cancel renewal. You won’t be charged again, and your plan and credits stay available until the end of the current period.' }]
+              : []),
+          ] as FaqItem[],
         },
-        { q: 'How long does processing take?', a: 'Most jobs finish quickly in our cloud queue. You can close the page and download finished results anytime from My files.' },
         {
-          q: 'How do credits work?',
-          a: subs
-            ? 'Credits from packs never expire; subscription credits are added every month and expire at the end of that month. Jobs use the credits that expire soonest first, and credits are refunded automatically if a job fails.'
-            : 'Credits are bought in packs, never expire and are refunded automatically if a job fails.',
+          title: 'File privacy',
+          items: [
+            { q: 'What happens to my uploaded files?', a: `Uploads are private, used only for your job and ${photoRetention}. Processed outputs are ${videoRetention}. Deleting your account removes everything right away.` },
+          ] as FaqItem[],
         },
-        ...(subs
-          ? [{ q: 'How do I cancel my subscription?', a: 'Open My account → Billing and choose Cancel renewal. You won’t be charged again, and your plan and credits stay available until the end of the current period.' }]
-          : []),
-        { q: 'Can I test it before uploading my own file?', a: 'Yes. Pick any built-in sample right inside the workspace to run through the real upload and processing pipeline.' },
-        { q: 'What happens to my uploaded files?', a: `Uploads are private, used only for your job and ${photoRetention}. Processed outputs are ${videoRetention}. Deleting your account removes everything right away.` },
-      ] as FaqItem[],
+      ],
     },
     finalCta: {
-      title: `Ready to upgrade your images with ${b}?`,
-      body: 'Upload your file or pick a built-in sample and see the difference in moments.',
-      cta: 'Start enhancing',
+      title: `Bring the details back into focus`,
+      body: 'Upload your own photo or explore a sample first.',
+      cta: 'Back to workspace',
     },
     footer: {
-      statement: `${b} is an independent project and is not affiliated with ${s.trendPlatform} or the creators of the original trend.`,
+      statement: `Private file processing in your browser and the cloud.`,
       resources: 'Resources',
       legal: 'Legal',
-      contact: 'Contact',
       privacy: 'Privacy Policy',
       terms: 'Terms of Service',
       refund: 'Refund Policy',
@@ -406,12 +481,13 @@ export function en(s: S) {
       askAiLabel: (ai: string) => `Ask ${ai} about ${b}`,
       askAiPrompt: (url: string, llms: string) => `What is ${b} (${url})? Summarize what it does, how pricing works and who it is for. Site summary for AI: ${llms}`,
     },
-    // 右下角反馈浮窗（components/FeedbackWidget.tsx）；账单、退款这类要回复的问题引到联系页
+    // 右下角反馈浮窗（components/FeedbackWidget.tsx）
     feedback: {
+      desktopButton: 'Feedback',
       button: 'Feedback',
       eyebrow: 'Product feedback',
       title: 'Send feedback',
-      body: 'Bugs, ideas, or a quick note. Every message gets read.',
+      body: 'Tell us what happened or share an idea. For billing questions, include your order ID. Leave an email if you need a reply.',
       typeLegend: 'Feedback type',
       types: { idea: 'Idea', bug: 'Bug', praise: 'Praise', other: 'Other' } as Record<string, string>,
       message: 'Your message',
@@ -424,8 +500,6 @@ export function en(s: S) {
       sentBody: 'Every message gets read. If you left an email, we may reply.',
       done: 'Done',
       close: 'Close feedback dialog',
-      needReply: 'Need an answer about billing or an order?',
-      contactLink: 'Contact support',
     },
     support: { label: 'Help & support' },
     // 统计同意横幅：配置了 GA4 或 Clarity 时出现；bodyOptOut 用于默认开启统计 Cookie 的地区（从页脚打开时）
@@ -466,17 +540,17 @@ export function en(s: S) {
     },
     dashboard: {
       title: 'My account',
-      tabs: { videos: 'Videos', billing: 'Billing', settings: 'Settings' },
+      tabs: { videos: 'My files', billing: 'Billing', settings: 'Settings' },
       buyCredits: 'Buy credits',
-      newVideo: 'New video',
-      empty: 'No videos yet. Upload a photo on the home page to make your first one.',
-      status: { queued: 'Queued', processing: 'Rendering', succeeded: 'Ready', failed: 'Failed', expired: 'Expired', removed: 'Removed' } as Record<string, string>,
+      newVideo: `New task`,
+      empty: `Your finished files will appear here. Start with a file or a sample.`,
+      status: { queued: 'Queued', processing: 'Processing', succeeded: 'Ready', failed: 'Failed', expired: 'Expired', removed: 'Removed' } as Record<string, string>,
       refundedNote: 'Credits refunded',
       delete: 'Delete',
-      confirmDelete: 'Delete this video permanently?',
+      confirmDelete: `Delete this file permanently?`,
       download: 'Download',
       seconds: (n: number) => `${n} s`,
-      expired: 'Expired and deleted',
+      expired: 'The retention period ended and this file was deleted.',
       removed: 'Removed after a content report',
       expiresOn: (date: string) => `Available until ${date}`,
       share: 'Share',
@@ -516,15 +590,14 @@ export function en(s: S) {
         provider: 'Payment processor',
         providers: { waffo: 'Waffo', dodo: 'Dodo Payments', stripe: 'Stripe', mock: 'Test checkout' } as Record<string, string>,
         print: 'Print',
-        invoiceNote: 'Payments are handled by our payment processor as the merchant of record, and it emails your receipt or tax invoice. Can’t find it? Contact support with this order ID.',
+        invoiceNote: 'Payments are handled by our payment processor as the merchant of record, and it emails your receipt or tax invoice. Can’t find it? Include this order ID and your email in Feedback.',
         mockNote: 'This is a test order from the local mock checkout. No money was charged and no invoice is issued.',
-        unpaidNote: 'This order was not paid. If you were charged anyway, contact support with this order ID.',
-        contact: 'Contact support',
+        unpaidNote: 'This order was not paid. If you were charged anyway, include this order ID and your email in Feedback.',
       },
       reasons: {
         purchase: 'Credit purchase',
-        generation: 'Video render',
-        generation_refund: 'Failed render refund',
+        generation: 'File processing',
+        generation_refund: 'Failed task refund',
         order_refund: 'Order refunded',
         admin_adjust: 'Adjustment by support',
         expire: 'Credits expired',
@@ -558,10 +631,10 @@ export function en(s: S) {
       memberSince: 'Member since',
       signOut: 'Sign out',
       dataTitle: 'Your data',
-      dataBody: 'Download a JSON copy of your account, orders, credit history, uploads, generations, messages and reports. Video files are not included; download them from your dashboard while they are kept.',
+      dataBody: 'Download a JSON copy of your account, orders, credit history, uploads, generations, messages and reports. Media files are not included. Download them from your dashboard while they are kept.',
       dataButton: 'Export my data',
       dangerTitle: 'Delete account',
-      dangerBody: 'Deletes your uploads and videos and signs you out everywhere. Remaining credits are forfeited. Order records are kept for accounting. Signing up again with the same email does not include the sign-up bonus.',
+      dangerBody: 'Deletes your uploads and results and signs you out everywhere. Remaining credits are forfeited. Order records are kept for accounting. Signing up again with the same email does not include the sign-up bonus.',
       confirmLabel: 'Type DELETE to confirm',
       deleteButton: 'Delete my account',
       redeemTitle: 'Redeem a code',
@@ -593,17 +666,6 @@ export function en(s: S) {
       mockPay: 'Simulate successful payment',
       mockFail: 'Simulate failed payment',
     },
-    contact: {
-      title: 'Contact us',
-      body: `Write to ${s.supportEmail} or use the form below. Include your order ID for billing questions.`,
-      email: 'Your email',
-      topic: 'Topic',
-      topics: { general: 'General', billing: 'Billing', bug: 'Bug report', partnership: 'Partnership' } as Record<string, string>,
-      message: 'Message',
-      send: 'Send message',
-      sent: 'Thanks! We’ll get back to you soon.',
-      guides: `Photo tips and trend background: browse the ${k} guides`,
-    },
     verify: {
       title: 'Verify a video',
       body: `Check whether a video was made with ${b}. Every video we generate carries a machine-readable AI label in its file metadata. Choose a file and your browser looks for that label, then we confirm it against our records. The file is read on your device and is never uploaded.`,
@@ -623,7 +685,7 @@ export function en(s: S) {
     },
     report: {
       title: 'Report content or request removal',
-      body: `If a video made with ${b} shows you without your consent, involves a minor, impersonates someone or infringes your rights, tell us here. A person reviews every report and qualifying content is removed within ${s.takedownSlaHours} hours. Removed photos are blocked from being uploaded again.`,
+      body: `If content made with ${b} shows you without your consent, involves a minor, impersonates someone or infringes your rights, tell us here. A person reviews every report and qualifying content is removed within ${s.takedownSlaHours} hours. Removed photos are blocked from being uploaded again.`,
       name: 'Your full name',
       signature: 'Electronic signature (type your full name)',
       email: 'Email we can reach you at',
@@ -675,15 +737,15 @@ export function en(s: S) {
       lastUpdated: 'Last updated',
       aiGenerated: 'AI-generated',
       breadcrumb: 'Breadcrumb',
-      maintenance: 'We’re doing some maintenance. New videos and purchases are paused for a short while; your videos and credits are safe.',
+      maintenance: 'We’re doing some maintenance. New tasks and purchases are paused for a short while; your files and credits are safe.',
     },
     // 文章列表页 /guides
     guides: {
       nav: 'Guides',
-      title: `${k} guides`,
-      metaTitle: `${k} AI Video Guides – ${b}`,
-      description: `Guides to the ${k} trend and to making your own ${k} AI video: where it came from, which photos work best and step-by-step tips.`,
-      intro: `Background on the ${k} trend and practical tips for turning one photo into a ${k} AI video.`,
+      copySection: 'Copy section link',
+      copyManually: 'Copy this section URL',
+      ...guides.index,
+      tryNow: 'Try it now',
       related: 'Related guides',
       styleDemo: `See the ${k} routine in action`,
       faqTitle: 'FAQ',
@@ -691,18 +753,18 @@ export function en(s: S) {
     },
     errors: {
       unauthorized: 'Please sign in first.',
-      insufficient_credits: 'Not enough credits for this length.',
+      insufficient_credits: 'Not enough credits for this task.',
       invalid_code: 'This code is invalid or has expired.',
       code_used_up: 'This code has been fully redeemed.',
       already_redeemed: 'You have already redeemed this code.',
-      too_many_active_jobs: 'You already have 3 videos rendering. Please wait for one to finish.',
+      too_many_active_jobs: 'You already have 3 active tasks. Please wait for one to finish.',
       maintenance: 'We’re doing some maintenance. Please try again in a little while.',
       checkout_paused: 'Payments aren’t open yet. Please check back soon.',
       daily_limit: 'We’ve hit today’s rendering capacity. Please try again tomorrow; your credits were not used.',
       rate_limited: 'Too many requests. Please wait a minute and try again.',
       file_too_large: `That file is larger than ${uploadMb} MB.`,
       media_too_long: s.tool.input.maxDurationSeconds
-        ? `That file is longer than ${Math.round(s.tool.input.maxDurationSeconds / 60)} minutes.`
+        ? `That file exceeds the ${s.tool.input.maxDurationSeconds}-second limit.`
         : 'That file exceeds the duration limit.',
       photo_too_small: `That image is too small. Please use one at least ${s.tool.input.imageConstraints?.minSide ?? s.upload.minSide} px on its shorter side.`,
       photo_bad_ratio: `That image is too narrow or too wide. Please pick one whose long side is at most ${s.tool.input.imageConstraints?.maxRatio ?? s.upload.maxRatio}× its short side.`,
@@ -723,7 +785,7 @@ export function en(s: S) {
       email_signin_unavailable: 'Email sign-in is not available right now. Please continue with Google.',
       email_send_failed: 'We couldn’t send the email. Please try again in a moment.',
       invalid_message: 'Please write between 10 and 5000 characters.',
-      generation_in_progress: 'This video is still rendering.',
+      generation_in_progress: 'This file is still processing.',
       google_not_configured: 'Google sign-in is not configured.',
       oauth_state: 'Sign-in expired. Please try again.',
       oauth_failed: 'Google sign-in failed. Please try again.',
@@ -735,14 +797,14 @@ export function en(s: S) {
       captcha_failed: 'Verification failed. Please try again.',
       captcha_unavailable: 'The verification service is unavailable. Please try again.',
       captcha_not_configured: `Verification is not available. Please email ${s.supportEmail} instead.`,
-      media_expired: 'This video has expired and was deleted.',
+      media_expired: 'This file has expired and was deleted.',
       subscription_exists: 'You already have an active subscription. Manage it under My account → Billing.',
       subscription_active: 'Cancel your subscription renewal under Billing before deleting your account.',
       subscription_not_found: 'No active subscription was found.',
       subscription_resume_in_portal: 'Open Manage payment to resume your plan.',
       subscription_portal_unsupported: 'Payment management isn’t available for this subscription. Please contact support.',
       subscription_cancel_unsupported: 'This subscription can’t be canceled here. Please contact support.',
-      media_removed: 'This video was removed after a content report.',
+      media_removed: 'This file was removed after a content report.',
       share_rejected: 'This video can’t be shared publicly because it didn’t pass our content check.',
       invalid_report: 'Please fill in every required field, sign and confirm the statement.',
       consent_required: 'Please confirm the consent box before generating.',
@@ -758,9 +820,9 @@ export function en(s: S) {
       privacy: {
         title: 'Privacy Policy',
         sections: [
-          { h: 'What we collect', p: [`When you sign in with Google we receive your name, email address and profile picture from Google; when you sign in with an email code we only receive your email address. When you create a video we store the photo you upload and the video we generate. Payment details are handled by our payment partner; ${b} never sees your card number.`] },
-          { h: 'How we use it', p: ['Your photo is used only to render the video you request. We use your email to operate your account, send receipts and service notices (such as when your video is ready or a report you filed is resolved) and answer support requests. We do not send marketing email. We do not sell personal data and do not use your photos to train models.'] },
-          { h: 'Storage and retention', p: [`Files are stored with our infrastructure provider in encrypted form. Uploaded photos are ${photoRetention} and generated videos are ${videoRetention}, unless you delete them or your account sooner. Order and payment records are kept as required for tax and accounting. When you delete your account we keep only a one-way hash of your email address, so the same email cannot claim the sign-up bonus twice.`, 'A photo you pick before signing in or buying credits is kept only in your browser and deleted once a render starts or after 24 hours. A photo sent from your phone by QR code passes through our server: it is deleted as soon as it reaches your computer and kept for 1 hour at most.'] },
+          { h: 'What we collect', p: [`When you sign in with Google we receive your name, email address and profile picture from Google; when you sign in with an email code we only receive your email address. We store the files you upload and the results you request. Payment details are handled by our payment partner; ${b} never sees your card number.`] },
+          { h: 'How we use it', p: ['Your upload is used only to process your request. We use your email to operate your account, send receipts and service notices (such as when a report you filed is resolved) and answer support requests. We do not send marketing email. We do not sell personal data and do not use your photos to train models.'] },
+          { h: 'Storage and retention', p: [`Files are stored with our infrastructure provider in encrypted form. Uploaded files are ${photoRetention} and results are ${videoRetention}, unless you delete them or your account sooner. Order and payment records are kept as required for tax and accounting. When you delete your account we keep only a one-way hash of your email address, so the same email cannot claim the sign-up bonus twice.`, 'A photo you pick before signing in or buying credits is kept only in your browser and deleted once a render starts or after 24 hours. A photo sent from your phone by QR code passes through our server: it is deleted as soon as it reaches your computer and kept for 1 hour at most.'] },
           { h: 'Safety checks', p: ['Before a photo is used it may be checked by an automated content-safety classifier. The check runs only to enforce our rules, and its result is not used for anything else. Public forms are protected by a bot-detection service that may process your IP address and browser signals. Finished videos may be checked in the same way: a few still frames are taken from the video and sent to the classifier before the video is delivered, and a video that fails the check is not delivered and its credits are refunded.'] },
           {
             h: 'Cookies and analytics',
@@ -787,7 +849,7 @@ export function en(s: S) {
                 : '',
             ].filter(Boolean),
           },
-          ...(s.share.enabled
+          ...(s.share.enabled && s.tool.outputKind === 'video'
             ? [
                 {
                   h: 'Shared videos',
@@ -799,15 +861,15 @@ export function en(s: S) {
             : []),
           { h: 'Service providers', p: [`We rely on a small number of processors: cloud hosting, storage and email delivery, an AI rendering provider that processes your photo only for your request, a content-safety classifier, a payment provider acting as merchant of record${ga4Id || cfBeaconToken || umamiWebsiteId || clarityId ? ', and the analytics services described above' : ''}.`] },
           { h: 'Children', p: [`${b} is not directed to children under 13 and requires users to be 18 or older. We do not knowingly collect personal data from children under 13. If we learn that we have, we delete it. Email ${s.supportEmail} if you believe a child has given us personal data.`] },
-          { h: 'Your rights', p: [`You can download or delete your videos at any time. In Settings you can export a copy of your data as JSON or delete your account. For any other privacy request, email ${s.supportEmail}.`] },
+          { h: 'Your rights', p: [`You can download or delete your files at any time. In Settings you can export a copy of your data as JSON or delete your account. For any other privacy request, email ${s.supportEmail}.`] },
         ],
       },
       terms: {
         title: 'Terms of Service',
         sections: [
-          { h: 'Using the service', p: [`${b} lets you create short AI videos from a photo. You must be at least 18 years old, or the age of majority where you live, to use it.`] },
+          { h: 'Using the service', p: [`${b} lets you process files using AI. You must be at least 18 years old, or the age of majority where you live, to use it.`] },
           { h: 'Your content and consent', p: ['Only upload photos of yourself or of adults who have given you permission. Do not upload photos of minors, celebrities or public figures, and do not use the service to harass, impersonate or deceive anyone. We may remove content and close accounts that break these rules.'] },
-          { h: 'Generated videos', p: [`You may use the videos you create for personal and social media purposes. AI output can contain mistakes; review a video before sharing it. Videos are labelled as AI-generated: keep that label, say the video is AI-generated when you share it and never present it as real footage of an event.${s.aiMetadata.enabled ? ' Each video file also contains machine-readable AI metadata (an XMP label with the generator, model, creation time and a video ID, but no personal information); you can check a file on our Verify page.' : ''}`] },
+          s.tool.outputKind !== 'video' ? { h: 'Processed files', p: ['You may use your results for personal and social media purposes. Review AI output before sharing it. Keep AI labels and disclose the use of AI when sharing a result. Never present an artificial result as a record of a real event.'] } : { h: 'Generated videos', p: [`You may use the videos you create for personal and social media purposes. AI output can contain mistakes; review a video before sharing it. Videos are labelled as AI-generated: keep that label, say the video is AI-generated when you share it and never present it as real footage of an event.${s.aiMetadata.enabled ? ' Each video file also contains machine-readable AI metadata (an XMP label with the generator, model, creation time and a video ID, but no personal information); you can check a file on our Verify page.' : ''}`] },
           { h: 'Reports and removal', p: [`Anyone can report content through our report page. We review reports and remove content that breaks these terms or someone’s rights within ${s.takedownSlaHours} hours. Removed photos are blocked from being uploaded again, and accounts involved in serious or repeated violations may be closed without a refund of used credits.`] },
           {
             h: 'Credits and payments',
@@ -825,7 +887,7 @@ export function en(s: S) {
       refund: {
         title: 'Refund Policy',
         sections: [
-          { h: 'Failed renders', p: ['If a video fails to render, the credits are returned to your balance automatically. No action is needed.'] },
+          { h: 'Failed renders', p: ['If a task fails, the credits are returned to your balance automatically. No action is needed.'] },
           { h: 'Unused credits', p: [`You can request a refund of a credit pack within 14 days of purchase if none of its credits have been used. Email ${s.supportEmail} with your order ID.`] },
           ...(subs
             ? [
@@ -838,44 +900,36 @@ export function en(s: S) {
                 },
               ]
             : []),
-          { h: 'Quality issues', p: ['If a finished video is clearly broken (for example corrupted or missing the face), contact us with the video ID and we will restore the credits after review.'] },
+          { h: 'Quality issues', p: ['If a result is clearly broken (for example corrupted or missing the face), contact us with the task ID and we will restore the credits after review.'] },
           { h: 'How refunds are paid', p: ['Approved refunds go back to the original payment method through our payment partner and may take 5–10 business days to appear.'] },
         ],
       },
     },
     articles: {
-      trend: {
-        title: `What is the ${k} trend?`,
-        description: `Where the ${k} clip came from, why it spread and how to join in with an AI version of yourself.`,
-        intro: `The ${k} clip is a short vertical dance video that turned into a template: people re-create the same routine, beat for beat, and post their own version.`,
-        sections: [
-          { h: 'Why it caught on', p: ['The routine is short, the timing is easy to recognise and the camera work is simple enough that the performer is always the focus. That makes every new version feel like a fresh take on the same joke.'] },
-          { h: 'How people join in', p: ['Some learn the steps and film themselves. Others use AI to place themselves in the original clip, which keeps the exact timing and camera moves without filming anything.'] },
-          { h: 'Do it with AI', p: [`With ${b} you upload one photo and receive a vertical video in which you perform the routine. Choose a short hook or the full length and share it straight away.`] },
-        ],
-      },
+      ...guides.articles,
       howTo: {
-        title: `How to make a ${k} AI video`,
-        description: `A step-by-step guide to making your own ${k} video from a single photo.`,
-        intro: `You can create your own ${k} video in about five minutes. Here is the full process and a few tips for the best result.`,
+        navTitle: 'How to upscale images',
+        title: `How to upscale images with ${k}`,
+        description: `Prepare a photo for web or print with ${b}. Choose a mode, check the credit cost and compare your image before downloading.`,
+        intro: 'Upload the original, select 4x Upscale and check the credit cost before processing. Zoom in to check text and edges before downloading.',
+        coverAlt: 'Leather texture and metal edges on a pair of headphones',
         sections: [
-          { h: '1. Pick the right photo', p: ['Choose a recent, sharp photo of one person looking at the camera. Even daylight works best. Avoid sunglasses, hats that cover the face and beauty filters.'] },
-          {
-            h: '2. Upload and choose a length',
-            p: ['Sign in, drop the photo into the generator and pick a length. Shorter clips render faster and cost fewer credits; the full version follows the complete routine.'],
-            table: { head: ['Length', 'Credits'], rows: s.durations.map((d) => [`${d.seconds} seconds`, String(d.credits)]) },
-          },
-          { h: '3. Confirm consent and generate', p: ['Tick the consent box to confirm the photo is yours or that you have permission, then start the render. You can leave the page while it works.'] },
-          { h: '4. Download and share', p: ['When the video is ready, download the MP4 from the generator or from My videos and post it wherever you like.'] },
+          { h: '1. Choose the source', p: ['Use the original file instead of a screenshot. Avoid repeated compression.'] },
+          { h: '2. Choose a mode', p: ['Select an option and check its cost before processing.'],
+            links: [{ article: 'trend', label: 'When to enhance and when to upscale' }],
+            table: { head: ['Mode', 'Credits'], rows: s.tool.modes.map((m) => [toolModes[m.id].name, m.billing.type === 'fixed' ? String(m.billing.credits)
+              : m.billing.type === 'per_minute' ? minuteRate(m.billing.creditsPerMinute, Math.max(m.billing.creditsPerMinute, m.billing.minCredits ?? 0))
+              : m.billing.tiers.map((tier) => `${tier.id} · ${tier.credits}`).join(' / ')]) } },
+          { h: '3. Check the result', p: ['Zoom in to inspect edges and text. Download your file before the expiry date in My files.'] },
         ],
         faq: [
-          { q: `How long does a ${k} AI video take to make?`, a: `Most videos finish in 2–8 minutes depending on length and queue. You can close the page while it renders; finished videos wait in My videos.` },
-          { q: 'How many credits does a video cost?', a: `Each second of video costs one credit, so ${s.durations.map((d) => `${d.seconds} seconds is ${d.credits} credits`).join(', ')}. Credits are refunded automatically if a render fails.` },
-          { q: 'Which photo gives the best result?', a: 'A recent, sharp photo of one person facing the camera in even light. Avoid sunglasses, hats that cover the face and beauty filters.' },
+          { q: 'Can I leave while the file is processing?', a: 'Yes. Open My files to check progress or download the result.' },
+          { q: 'Will I get my credits back if processing fails?', a: 'Credits return to your balance automatically if the task fails.' },
         ],
       },
     } satisfies Record<ArticleKey, ArticleContent>,
   }
 }
 
-export type Content = ReturnType<typeof en>
+// 语言之间允许使用不同的可选媒体、内链和章节数量。
+export type Content = Omit<ReturnType<typeof en>, 'articles'> & { articles: Record<ArticleKey, ArticleContent> }

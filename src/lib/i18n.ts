@@ -1,5 +1,5 @@
 import { useRouterState } from '@tanstack/react-router'
-import { DEFAULT_LOCALE, LOCALE_META, LOCALES, isLocale, localePath, site, type Locale } from '#/config/site'
+import { DEFAULT_LOCALE, LOCALE_META, LOCALES, isEnglishOnlyPath, isLocale, localePath, site, type Locale } from '#/config/site'
 import type { Content } from '#/content/en'
 
 // 文案按语言拆包：每种语言一个 chunk，浏览器只下载当前语言。加载时机：
@@ -98,8 +98,10 @@ export function pageHead(locale: Locale, path: string, title: string, descriptio
     ],
     links: [
       { rel: 'canonical', href: canonical },
-      ...LOCALES.map((l) => ({ rel: 'alternate', hrefLang: l, href: absoluteUrl(localePath(l, path)) })),
-      { rel: 'alternate', hrefLang: 'x-default', href: absoluteUrl(localePath(DEFAULT_LOCALE, path)) },
+      ...(isEnglishOnlyPath(path) ? [] : [
+        ...LOCALES.map((l) => ({ rel: 'alternate', hrefLang: l, href: absoluteUrl(localePath(l, path)) })),
+        { rel: 'alternate', hrefLang: 'x-default', href: absoluteUrl(localePath(DEFAULT_LOCALE, path)) },
+      ]),
     ],
   }
 }

@@ -25,8 +25,9 @@ import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as AdminTakedownsRouteImport } from './routes/admin/takedowns'
 import { Route as Char123LocaleChar125IndexRouteImport } from './routes/{-$locale}/index'
 import { Route as Char123LocaleChar125SlugRouteImport } from './routes/{-$locale}/$slug'
-import { Route as Char123LocaleChar125ContactRouteImport } from './routes/{-$locale}/contact'
+import { Route as Char123LocaleChar125CompareRouteImport } from './routes/{-$locale}/compare'
 import { Route as Char123LocaleChar125DashboardRouteRouteImport } from './routes/{-$locale}/dashboard/route'
+import { Route as Char123LocaleChar125FreeToolsRouteImport } from './routes/{-$locale}/free-tools'
 import { Route as Char123LocaleChar125GuidesRouteImport } from './routes/{-$locale}/guides'
 import { Route as Char123LocaleChar125PhoneUploadRouteImport } from './routes/{-$locale}/phone-upload'
 import { Route as Char123LocaleChar125PricingRouteImport } from './routes/{-$locale}/pricing'
@@ -35,6 +36,8 @@ import { Route as Char123LocaleChar125RefundPolicyRouteImport } from './routes/{
 import { Route as Char123LocaleChar125ReportRouteImport } from './routes/{-$locale}/report'
 import { Route as Char123LocaleChar125SignInRouteImport } from './routes/{-$locale}/sign-in'
 import { Route as Char123LocaleChar125TermsOfServiceRouteImport } from './routes/{-$locale}/terms-of-service'
+import { Route as Char123LocaleChar125ToolsRouteImport } from './routes/{-$locale}/tools'
+import { Route as Char123LocaleChar125UseCasesRouteImport } from './routes/{-$locale}/use-cases'
 import { Route as Char123LocaleChar125VerifyRouteImport } from './routes/{-$locale}/verify'
 import { Route as AdminOrdersIndexRouteImport } from './routes/admin/orders.index'
 import { Route as AdminOrdersIdRouteImport } from './routes/admin/orders.$id'
@@ -42,9 +45,12 @@ import { Route as AdminUsersIndexRouteImport } from './routes/admin/users.index'
 import { Route as AdminUsersIdRouteImport } from './routes/admin/users.$id'
 import { Route as Char123LocaleChar125CheckoutMockRouteImport } from './routes/{-$locale}/checkout/mock'
 import { Route as Char123LocaleChar125CheckoutSuccessRouteImport } from './routes/{-$locale}/checkout/success'
+import { Route as Char123LocaleChar125CompareSlugRouteImport } from './routes/{-$locale}/compare_.$slug'
 import { Route as Char123LocaleChar125DashboardIndexRouteImport } from './routes/{-$locale}/dashboard/index'
 import { Route as Char123LocaleChar125DashboardBillingRouteImport } from './routes/{-$locale}/dashboard/billing'
 import { Route as Char123LocaleChar125DashboardSettingsRouteImport } from './routes/{-$locale}/dashboard/settings'
+import { Route as Char123LocaleChar125GuidesSlugRouteImport } from './routes/{-$locale}/guides_.$slug'
+import { Route as Char123LocaleChar125UseCasesSlugRouteImport } from './routes/{-$locale}/use-cases_.$slug'
 import { Route as Char123LocaleChar125VShareIdRouteImport } from './routes/{-$locale}/v.$shareId'
 import { Route as Char123LocaleChar125DashboardOrdersIdRouteImport } from './routes/{-$locale}/dashboard/orders.$id'
 
@@ -131,16 +137,22 @@ const Char123LocaleChar125SlugRoute =
     path: '/$slug',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
-const Char123LocaleChar125ContactRoute =
-  Char123LocaleChar125ContactRouteImport.update({
-    id: '/contact',
-    path: '/contact',
+const Char123LocaleChar125CompareRoute =
+  Char123LocaleChar125CompareRouteImport.update({
+    id: '/compare',
+    path: '/compare',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
 const Char123LocaleChar125DashboardRouteRoute =
   Char123LocaleChar125DashboardRouteRouteImport.update({
     id: '/dashboard',
     path: '/dashboard',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125FreeToolsRoute =
+  Char123LocaleChar125FreeToolsRouteImport.update({
+    id: '/free-tools',
+    path: '/free-tools',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
 const Char123LocaleChar125GuidesRoute =
@@ -191,6 +203,18 @@ const Char123LocaleChar125TermsOfServiceRoute =
     path: '/terms-of-service',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
+const Char123LocaleChar125ToolsRoute =
+  Char123LocaleChar125ToolsRouteImport.update({
+    id: '/tools',
+    path: '/tools',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125UseCasesRoute =
+  Char123LocaleChar125UseCasesRouteImport.update({
+    id: '/use-cases',
+    path: '/use-cases',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
 const Char123LocaleChar125VerifyRoute =
   Char123LocaleChar125VerifyRouteImport.update({
     id: '/verify',
@@ -229,6 +253,12 @@ const Char123LocaleChar125CheckoutSuccessRoute =
     path: '/checkout/success',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
+const Char123LocaleChar125CompareSlugRoute =
+  Char123LocaleChar125CompareSlugRouteImport.update({
+    id: '/compare_/$slug',
+    path: '/compare/$slug',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
 const Char123LocaleChar125DashboardIndexRoute =
   Char123LocaleChar125DashboardIndexRouteImport.update({
     id: '/',
@@ -246,6 +276,18 @@ const Char123LocaleChar125DashboardSettingsRoute =
     id: '/settings',
     path: '/settings',
     getParentRoute: () => Char123LocaleChar125DashboardRouteRoute,
+  } as any)
+const Char123LocaleChar125GuidesSlugRoute =
+  Char123LocaleChar125GuidesSlugRouteImport.update({
+    id: '/guides_/$slug',
+    path: '/guides/$slug',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125UseCasesSlugRoute =
+  Char123LocaleChar125UseCasesSlugRouteImport.update({
+    id: '/use-cases_/$slug',
+    path: '/use-cases/$slug',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
 const Char123LocaleChar125VShareIdRoute =
   Char123LocaleChar125VShareIdRouteImport.update({
@@ -276,7 +318,8 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/takedowns': typeof AdminTakedownsRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
-  '/{-$locale}/contact': typeof Char123LocaleChar125ContactRoute
+  '/{-$locale}/compare': typeof Char123LocaleChar125CompareRoute
+  '/{-$locale}/free-tools': typeof Char123LocaleChar125FreeToolsRoute
   '/{-$locale}/guides': typeof Char123LocaleChar125GuidesRoute
   '/{-$locale}/phone-upload': typeof Char123LocaleChar125PhoneUploadRoute
   '/{-$locale}/pricing': typeof Char123LocaleChar125PricingRoute
@@ -285,6 +328,8 @@ export interface FileRoutesByFullPath {
   '/{-$locale}/report': typeof Char123LocaleChar125ReportRoute
   '/{-$locale}/sign-in': typeof Char123LocaleChar125SignInRoute
   '/{-$locale}/terms-of-service': typeof Char123LocaleChar125TermsOfServiceRoute
+  '/{-$locale}/tools': typeof Char123LocaleChar125ToolsRoute
+  '/{-$locale}/use-cases': typeof Char123LocaleChar125UseCasesRoute
   '/{-$locale}/verify': typeof Char123LocaleChar125VerifyRoute
   '/admin/': typeof AdminIndexRoute
   '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
@@ -292,8 +337,11 @@ export interface FileRoutesByFullPath {
   '/admin/users/$id': typeof AdminUsersIdRoute
   '/{-$locale}/checkout/mock': typeof Char123LocaleChar125CheckoutMockRoute
   '/{-$locale}/checkout/success': typeof Char123LocaleChar125CheckoutSuccessRoute
+  '/{-$locale}/compare/$slug': typeof Char123LocaleChar125CompareSlugRoute
   '/{-$locale}/dashboard/billing': typeof Char123LocaleChar125DashboardBillingRoute
   '/{-$locale}/dashboard/settings': typeof Char123LocaleChar125DashboardSettingsRoute
+  '/{-$locale}/guides/$slug': typeof Char123LocaleChar125GuidesSlugRoute
+  '/{-$locale}/use-cases/$slug': typeof Char123LocaleChar125UseCasesSlugRoute
   '/{-$locale}/v/$shareId': typeof Char123LocaleChar125VShareIdRoute
   '/admin/orders/': typeof AdminOrdersIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
@@ -313,7 +361,8 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/takedowns': typeof AdminTakedownsRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
-  '/{-$locale}/contact': typeof Char123LocaleChar125ContactRoute
+  '/{-$locale}/compare': typeof Char123LocaleChar125CompareRoute
+  '/{-$locale}/free-tools': typeof Char123LocaleChar125FreeToolsRoute
   '/{-$locale}/guides': typeof Char123LocaleChar125GuidesRoute
   '/{-$locale}/phone-upload': typeof Char123LocaleChar125PhoneUploadRoute
   '/{-$locale}/pricing': typeof Char123LocaleChar125PricingRoute
@@ -322,6 +371,8 @@ export interface FileRoutesByTo {
   '/{-$locale}/report': typeof Char123LocaleChar125ReportRoute
   '/{-$locale}/sign-in': typeof Char123LocaleChar125SignInRoute
   '/{-$locale}/terms-of-service': typeof Char123LocaleChar125TermsOfServiceRoute
+  '/{-$locale}/tools': typeof Char123LocaleChar125ToolsRoute
+  '/{-$locale}/use-cases': typeof Char123LocaleChar125UseCasesRoute
   '/{-$locale}/verify': typeof Char123LocaleChar125VerifyRoute
   '/admin': typeof AdminIndexRoute
   '/{-$locale}': typeof Char123LocaleChar125IndexRoute
@@ -329,8 +380,11 @@ export interface FileRoutesByTo {
   '/admin/users/$id': typeof AdminUsersIdRoute
   '/{-$locale}/checkout/mock': typeof Char123LocaleChar125CheckoutMockRoute
   '/{-$locale}/checkout/success': typeof Char123LocaleChar125CheckoutSuccessRoute
+  '/{-$locale}/compare/$slug': typeof Char123LocaleChar125CompareSlugRoute
   '/{-$locale}/dashboard/billing': typeof Char123LocaleChar125DashboardBillingRoute
   '/{-$locale}/dashboard/settings': typeof Char123LocaleChar125DashboardSettingsRoute
+  '/{-$locale}/guides/$slug': typeof Char123LocaleChar125GuidesSlugRoute
+  '/{-$locale}/use-cases/$slug': typeof Char123LocaleChar125UseCasesSlugRoute
   '/{-$locale}/v/$shareId': typeof Char123LocaleChar125VShareIdRoute
   '/admin/orders': typeof AdminOrdersIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
@@ -354,7 +408,8 @@ export interface FileRoutesById {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/takedowns': typeof AdminTakedownsRoute
   '/{-$locale}/$slug': typeof Char123LocaleChar125SlugRoute
-  '/{-$locale}/contact': typeof Char123LocaleChar125ContactRoute
+  '/{-$locale}/compare': typeof Char123LocaleChar125CompareRoute
+  '/{-$locale}/free-tools': typeof Char123LocaleChar125FreeToolsRoute
   '/{-$locale}/guides': typeof Char123LocaleChar125GuidesRoute
   '/{-$locale}/phone-upload': typeof Char123LocaleChar125PhoneUploadRoute
   '/{-$locale}/pricing': typeof Char123LocaleChar125PricingRoute
@@ -363,6 +418,8 @@ export interface FileRoutesById {
   '/{-$locale}/report': typeof Char123LocaleChar125ReportRoute
   '/{-$locale}/sign-in': typeof Char123LocaleChar125SignInRoute
   '/{-$locale}/terms-of-service': typeof Char123LocaleChar125TermsOfServiceRoute
+  '/{-$locale}/tools': typeof Char123LocaleChar125ToolsRoute
+  '/{-$locale}/use-cases': typeof Char123LocaleChar125UseCasesRoute
   '/{-$locale}/verify': typeof Char123LocaleChar125VerifyRoute
   '/admin/': typeof AdminIndexRoute
   '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
@@ -370,8 +427,11 @@ export interface FileRoutesById {
   '/admin/users/$id': typeof AdminUsersIdRoute
   '/{-$locale}/checkout/mock': typeof Char123LocaleChar125CheckoutMockRoute
   '/{-$locale}/checkout/success': typeof Char123LocaleChar125CheckoutSuccessRoute
+  '/{-$locale}/compare_/$slug': typeof Char123LocaleChar125CompareSlugRoute
   '/{-$locale}/dashboard/billing': typeof Char123LocaleChar125DashboardBillingRoute
   '/{-$locale}/dashboard/settings': typeof Char123LocaleChar125DashboardSettingsRoute
+  '/{-$locale}/guides_/$slug': typeof Char123LocaleChar125GuidesSlugRoute
+  '/{-$locale}/use-cases_/$slug': typeof Char123LocaleChar125UseCasesSlugRoute
   '/{-$locale}/v/$shareId': typeof Char123LocaleChar125VShareIdRoute
   '/admin/orders/': typeof AdminOrdersIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
@@ -396,7 +456,8 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/takedowns'
     | '/{-$locale}/$slug'
-    | '/{-$locale}/contact'
+    | '/{-$locale}/compare'
+    | '/{-$locale}/free-tools'
     | '/{-$locale}/guides'
     | '/{-$locale}/phone-upload'
     | '/{-$locale}/pricing'
@@ -405,6 +466,8 @@ export interface FileRouteTypes {
     | '/{-$locale}/report'
     | '/{-$locale}/sign-in'
     | '/{-$locale}/terms-of-service'
+    | '/{-$locale}/tools'
+    | '/{-$locale}/use-cases'
     | '/{-$locale}/verify'
     | '/admin/'
     | '/{-$locale}/'
@@ -412,8 +475,11 @@ export interface FileRouteTypes {
     | '/admin/users/$id'
     | '/{-$locale}/checkout/mock'
     | '/{-$locale}/checkout/success'
+    | '/{-$locale}/compare/$slug'
     | '/{-$locale}/dashboard/billing'
     | '/{-$locale}/dashboard/settings'
+    | '/{-$locale}/guides/$slug'
+    | '/{-$locale}/use-cases/$slug'
     | '/{-$locale}/v/$shareId'
     | '/admin/orders/'
     | '/admin/users/'
@@ -433,7 +499,8 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/takedowns'
     | '/{-$locale}/$slug'
-    | '/{-$locale}/contact'
+    | '/{-$locale}/compare'
+    | '/{-$locale}/free-tools'
     | '/{-$locale}/guides'
     | '/{-$locale}/phone-upload'
     | '/{-$locale}/pricing'
@@ -442,6 +509,8 @@ export interface FileRouteTypes {
     | '/{-$locale}/report'
     | '/{-$locale}/sign-in'
     | '/{-$locale}/terms-of-service'
+    | '/{-$locale}/tools'
+    | '/{-$locale}/use-cases'
     | '/{-$locale}/verify'
     | '/admin'
     | '/{-$locale}'
@@ -449,8 +518,11 @@ export interface FileRouteTypes {
     | '/admin/users/$id'
     | '/{-$locale}/checkout/mock'
     | '/{-$locale}/checkout/success'
+    | '/{-$locale}/compare/$slug'
     | '/{-$locale}/dashboard/billing'
     | '/{-$locale}/dashboard/settings'
+    | '/{-$locale}/guides/$slug'
+    | '/{-$locale}/use-cases/$slug'
     | '/{-$locale}/v/$shareId'
     | '/admin/orders'
     | '/admin/users'
@@ -473,7 +545,8 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/takedowns'
     | '/{-$locale}/$slug'
-    | '/{-$locale}/contact'
+    | '/{-$locale}/compare'
+    | '/{-$locale}/free-tools'
     | '/{-$locale}/guides'
     | '/{-$locale}/phone-upload'
     | '/{-$locale}/pricing'
@@ -482,6 +555,8 @@ export interface FileRouteTypes {
     | '/{-$locale}/report'
     | '/{-$locale}/sign-in'
     | '/{-$locale}/terms-of-service'
+    | '/{-$locale}/tools'
+    | '/{-$locale}/use-cases'
     | '/{-$locale}/verify'
     | '/admin/'
     | '/{-$locale}/'
@@ -489,8 +564,11 @@ export interface FileRouteTypes {
     | '/admin/users/$id'
     | '/{-$locale}/checkout/mock'
     | '/{-$locale}/checkout/success'
+    | '/{-$locale}/compare_/$slug'
     | '/{-$locale}/dashboard/billing'
     | '/{-$locale}/dashboard/settings'
+    | '/{-$locale}/guides_/$slug'
+    | '/{-$locale}/use-cases_/$slug'
     | '/{-$locale}/v/$shareId'
     | '/admin/orders/'
     | '/admin/users/'
@@ -617,11 +695,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LocaleChar125SlugRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
-    '/{-$locale}/contact': {
-      id: '/{-$locale}/contact'
-      path: '/contact'
-      fullPath: '/{-$locale}/contact'
-      preLoaderRoute: typeof Char123LocaleChar125ContactRouteImport
+    '/{-$locale}/compare': {
+      id: '/{-$locale}/compare'
+      path: '/compare'
+      fullPath: '/{-$locale}/compare'
+      preLoaderRoute: typeof Char123LocaleChar125CompareRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
     '/{-$locale}/dashboard': {
@@ -629,6 +707,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/{-$locale}/dashboard'
       preLoaderRoute: typeof Char123LocaleChar125DashboardRouteRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/free-tools': {
+      id: '/{-$locale}/free-tools'
+      path: '/free-tools'
+      fullPath: '/{-$locale}/free-tools'
+      preLoaderRoute: typeof Char123LocaleChar125FreeToolsRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
     '/{-$locale}/guides': {
@@ -687,6 +772,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LocaleChar125TermsOfServiceRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
+    '/{-$locale}/tools': {
+      id: '/{-$locale}/tools'
+      path: '/tools'
+      fullPath: '/{-$locale}/tools'
+      preLoaderRoute: typeof Char123LocaleChar125ToolsRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/use-cases': {
+      id: '/{-$locale}/use-cases'
+      path: '/use-cases'
+      fullPath: '/{-$locale}/use-cases'
+      preLoaderRoute: typeof Char123LocaleChar125UseCasesRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
     '/{-$locale}/verify': {
       id: '/{-$locale}/verify'
       path: '/verify'
@@ -736,6 +835,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LocaleChar125CheckoutSuccessRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
+    '/{-$locale}/compare_/$slug': {
+      id: '/{-$locale}/compare_/$slug'
+      path: '/compare/$slug'
+      fullPath: '/{-$locale}/compare/$slug'
+      preLoaderRoute: typeof Char123LocaleChar125CompareSlugRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
     '/{-$locale}/dashboard/': {
       id: '/{-$locale}/dashboard/'
       path: '/'
@@ -756,6 +862,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/{-$locale}/dashboard/settings'
       preLoaderRoute: typeof Char123LocaleChar125DashboardSettingsRouteImport
       parentRoute: typeof Char123LocaleChar125DashboardRouteRoute
+    }
+    '/{-$locale}/guides_/$slug': {
+      id: '/{-$locale}/guides_/$slug'
+      path: '/guides/$slug'
+      fullPath: '/{-$locale}/guides/$slug'
+      preLoaderRoute: typeof Char123LocaleChar125GuidesSlugRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/use-cases_/$slug': {
+      id: '/{-$locale}/use-cases_/$slug'
+      path: '/use-cases/$slug'
+      fullPath: '/{-$locale}/use-cases/$slug'
+      preLoaderRoute: typeof Char123LocaleChar125UseCasesSlugRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
     }
     '/{-$locale}/v/$shareId': {
       id: '/{-$locale}/v/$shareId'
@@ -843,7 +963,8 @@ const Char123LocaleChar125DashboardRouteRouteWithChildren =
 interface Char123LocaleChar125RouteRouteChildren {
   Char123LocaleChar125DashboardRouteRoute: typeof Char123LocaleChar125DashboardRouteRouteWithChildren
   Char123LocaleChar125SlugRoute: typeof Char123LocaleChar125SlugRoute
-  Char123LocaleChar125ContactRoute: typeof Char123LocaleChar125ContactRoute
+  Char123LocaleChar125CompareRoute: typeof Char123LocaleChar125CompareRoute
+  Char123LocaleChar125FreeToolsRoute: typeof Char123LocaleChar125FreeToolsRoute
   Char123LocaleChar125GuidesRoute: typeof Char123LocaleChar125GuidesRoute
   Char123LocaleChar125PhoneUploadRoute: typeof Char123LocaleChar125PhoneUploadRoute
   Char123LocaleChar125PricingRoute: typeof Char123LocaleChar125PricingRoute
@@ -852,10 +973,15 @@ interface Char123LocaleChar125RouteRouteChildren {
   Char123LocaleChar125ReportRoute: typeof Char123LocaleChar125ReportRoute
   Char123LocaleChar125SignInRoute: typeof Char123LocaleChar125SignInRoute
   Char123LocaleChar125TermsOfServiceRoute: typeof Char123LocaleChar125TermsOfServiceRoute
+  Char123LocaleChar125ToolsRoute: typeof Char123LocaleChar125ToolsRoute
+  Char123LocaleChar125UseCasesRoute: typeof Char123LocaleChar125UseCasesRoute
   Char123LocaleChar125VerifyRoute: typeof Char123LocaleChar125VerifyRoute
   Char123LocaleChar125IndexRoute: typeof Char123LocaleChar125IndexRoute
   Char123LocaleChar125CheckoutMockRoute: typeof Char123LocaleChar125CheckoutMockRoute
   Char123LocaleChar125CheckoutSuccessRoute: typeof Char123LocaleChar125CheckoutSuccessRoute
+  Char123LocaleChar125CompareSlugRoute: typeof Char123LocaleChar125CompareSlugRoute
+  Char123LocaleChar125GuidesSlugRoute: typeof Char123LocaleChar125GuidesSlugRoute
+  Char123LocaleChar125UseCasesSlugRoute: typeof Char123LocaleChar125UseCasesSlugRoute
   Char123LocaleChar125VShareIdRoute: typeof Char123LocaleChar125VShareIdRoute
 }
 
@@ -864,7 +990,8 @@ const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChil
     Char123LocaleChar125DashboardRouteRoute:
       Char123LocaleChar125DashboardRouteRouteWithChildren,
     Char123LocaleChar125SlugRoute: Char123LocaleChar125SlugRoute,
-    Char123LocaleChar125ContactRoute: Char123LocaleChar125ContactRoute,
+    Char123LocaleChar125CompareRoute: Char123LocaleChar125CompareRoute,
+    Char123LocaleChar125FreeToolsRoute: Char123LocaleChar125FreeToolsRoute,
     Char123LocaleChar125GuidesRoute: Char123LocaleChar125GuidesRoute,
     Char123LocaleChar125PhoneUploadRoute: Char123LocaleChar125PhoneUploadRoute,
     Char123LocaleChar125PricingRoute: Char123LocaleChar125PricingRoute,
@@ -876,12 +1003,18 @@ const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChil
     Char123LocaleChar125SignInRoute: Char123LocaleChar125SignInRoute,
     Char123LocaleChar125TermsOfServiceRoute:
       Char123LocaleChar125TermsOfServiceRoute,
+    Char123LocaleChar125ToolsRoute: Char123LocaleChar125ToolsRoute,
+    Char123LocaleChar125UseCasesRoute: Char123LocaleChar125UseCasesRoute,
     Char123LocaleChar125VerifyRoute: Char123LocaleChar125VerifyRoute,
     Char123LocaleChar125IndexRoute: Char123LocaleChar125IndexRoute,
     Char123LocaleChar125CheckoutMockRoute:
       Char123LocaleChar125CheckoutMockRoute,
     Char123LocaleChar125CheckoutSuccessRoute:
       Char123LocaleChar125CheckoutSuccessRoute,
+    Char123LocaleChar125CompareSlugRoute: Char123LocaleChar125CompareSlugRoute,
+    Char123LocaleChar125GuidesSlugRoute: Char123LocaleChar125GuidesSlugRoute,
+    Char123LocaleChar125UseCasesSlugRoute:
+      Char123LocaleChar125UseCasesSlugRoute,
     Char123LocaleChar125VShareIdRoute: Char123LocaleChar125VShareIdRoute,
   }
 

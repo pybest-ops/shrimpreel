@@ -1,5 +1,5 @@
 import { useRouterState } from '@tanstack/react-router'
-import { CircleAlert, CircleCheck, Download, Music2, Smartphone, Sparkles, Upload, X } from 'lucide-react'
+import { ArrowRight, CircleAlert, CircleCheck, Coins, Download, FileUp, ImagePlus, Upload, Music2, Smartphone, Sparkles, Expand, AudioLines, Check, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   DISPLAY_STYLES,
@@ -28,6 +28,7 @@ import { clearDraft, loadDraft, saveDraft } from '#/lib/photo-draft'
 import { prepareMedia } from '#/lib/prepare-media'
 import { preparePhoto } from '#/lib/prepare-photo'
 import { useSession } from '#/lib/session'
+import { Preview, ZoomView } from './Preview'
 import { PhoneUploadPanel } from './PhoneUploadPanel'
 import { AudioCompare } from './showcase/AudioCompare'
 import { ImageCompare } from './showcase/ImageCompare'
@@ -48,18 +49,28 @@ const POLL_MS = 3000
 // styleId / onStyleChange：首页把风格状态提到外面，让 hero 标签和生成器同步；不传时生成器自己管
 // sampleRequest：外部（如 Examples 对比区）点击“试这个示例”时，传入递增 seq 触发把示例文件装入工作台走真实生成流程
 export function Generator({
+  locked = false,
+  matchDraft = locked,
+  initialModeId,
   styleId: controlledStyleId,
   onStyleChange,
   sampleRequest,
+  onTaskChange,
 }: {
+  // 独立工具页不允许草稿、示例或模式选择改变工具和收费类别。
+  locked?: boolean
+  // 首页从免费入口进入时可以手动换工具，但不自动恢复其他工具的草稿。
+  matchDraft?: boolean
+  initialModeId?: string
   styleId?: string
   onStyleChange?: (id: string) => void
+  onTaskChange?: (generation: Generation) => void
   sampleRequest?: { sample: ShowcaseSample; seq: number } | null
 } = {}) {
   const c = useContent()
   const g = c.generator
   const locale = useLocale()
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const pathname = useRouterState({ select: (s) => s.location.href })
   const { user, loading, refresh } = useSession()
   // 两个照片槽：第 1 槽 = 源视频左边的人（单人风格只用它），第 2 槽 = 右边的人；切回单人风格时第 2 槽保留在状态里但被忽略
   const [photos, setPhotos] = useState<Photos>([null, null])
@@ -76,7 +87,7 @@ export function Generator({
   const seatList = !isToolMode && currentStyle.seats?.length ? currentStyle.seats : null
   const styleDurationList = styleDurations(currentStyle)
   const [durationId, setDurationId] = useState<string>(styleDurationList[styleDurationList.length - 1]!.id)
-  const [modeId, setModeId] = useState<string>(featuredToolMode.id)
+  const [modeId, setModeId] = useState<string>(() => findToolMode(initialModeId ?? '')?.id ?? featuredToolMode.id)
   const currentMode = findToolMode(modeId) ?? featuredToolMode
   const [tierId, setTierId] = useState<string | null>(
     currentMode.billing.type === 'tiers' ? (currentMode.billing.tiers.find((t) => t.default)?.id ?? currentMode.billing.tiers[0]?.id ?? null) : null,
@@ -92,6 +103,8 @@ export function Generator({
   const [loadingSampleId, setLoadingSampleId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [generation, setGeneration] = useState<Generation | null>(null)
+  // 恢复草稿时告知用户，也允许直接清除
+  const [restored, setRestored] = useState(false)
   const [phoneOpen, setPhoneOpen] = useState(false)
   const rootRef = useRef<HTMLElement>(null)
   const photosRef = useRef<Photos>([null, null])
@@ -107,25 +120,36 @@ export function Generator({
   // 当前风格需要的照片都已选好
   const photosReady = photos.slice(0, need).every((p) => p !== null)
   // 最近一次写进草稿的内容：恢复草稿后不重复写（否则每次访问都会把 24 小时重新计时），生成成功后不再写
-  const draftRef = useRef<{ file: File; file2: File | null; seats: Readonly<Record<string, File>>; styleId: string; durationId: string; consent: boolean } | null>(null)
+  const draftRef = useRef<{ file: File; file2: File | null; seats: Readonly<Record<string, File>>; styleId: string; durationId: string; tierId?: string | null; consent: boolean } | null>(null)
   const draftClearedRef = useRef<File | null>(null)
+
+  // 退出后清除内存里的文件与结果，避免共用设备时被下一个账号看到
+  const previousOwner = useRef(user?.id)
+  useEffect(() => {
+    if (previousOwner.current && !user) clearFiles()
+    previousOwner.current = user?.id
+  }, [user?.id])
 
   const checkout = useCheckout()
   const duration = styleDurationList.find((d) => d.id === durationId) ?? styleDurationList[styleDurationList.length - 1]!
   const modeBilling = isToolMode ? calculateModeCredits(currentMode, { durationSeconds: photo?.durationSeconds, tierId }) : null
   const activeCredits = isToolMode ? (modeBilling?.credits ?? 0) : duration.credits
-  const shortfall = user ? Math.max(0, activeCredits - user.credits) : 0
+  // 时长未知时先展示每分钟单价和最低消费，选好文件后才显示实际费用
+  const rateOnly = isToolMode && !photo && currentMode.billing.type === 'per_minute'
+    ? g.minuteRate(currentMode.billing.creditsPerMinute, Math.max(currentMode.billing.creditsPerMinute, currentMode.billing.minCredits ?? 0))
+    : null
+  const shortfall = user && !rateOnly ? Math.max(0, activeCredits - user.credits) : 0
   // 余额不足时直接在这里下单够用的最便宜积分包；没有够用的包就退回去价格页
   const coverPack = shortfall > 0 ? cheapestPackageCovering(shortfall) : undefined
   // 访客也先看到本次要多少积分、最便宜的够用的包多少钱
-  const guestPack = !user ? cheapestPackageCovering(activeCredits) : undefined
+  const guestPack = !user && activeCredits > 0 ? cheapestPackageCovering(activeCredits) : undefined
 
   useEffect(() => () => {
     if (photos[0]) URL.revokeObjectURL(photos[0].previewUrl)
-  }, [photos[0]])
+  }, [photos[0]?.previewUrl])
   useEffect(() => () => {
     if (photos[1]) URL.revokeObjectURL(photos[1].previewUrl)
-  }, [photos[1]])
+  }, [photos[1]?.previewUrl])
   // 卸载时释放多人风格可选位置的预览图；换照片或移除时在 setSeatPhoto 里释放
   useEffect(() => () => {
     for (const item of Object.values(seatPhotosRef.current)) URL.revokeObjectURL(item.previewUrl)
@@ -146,13 +170,15 @@ export function Generator({
     } else {
       setTierId(null)
     }
-  }, [modeId])
+  }, [modeId, tierId])
 
   // 挂载时（只在客户端）恢复登录或付款跳转前保存的草稿：文件、风格/模式、时长、授权勾选
   useEffect(() => {
     let cancelled = false
     void loadDraft().then((draft) => {
       if (cancelled || !draft || photosRef.current[0]) return
+      // 其他工具的草稿留在本地，下次返回原工作台时再恢复。
+      if (matchDraft && (isToolMode ? draft.durationId !== modeId : draft.styleId !== styleId)) return
       const file = new File([draft.file], draft.name, { type: draft.type })
       const file2 = draft.file2 ? new File([draft.file2], draft.name2 ?? 'photo-2', { type: draft.type2 ?? draft.file2.type }) : null
       const nextStyle = STYLES.some((s) => s.id === draft.styleId) ? draft.styleId : styleId
@@ -168,9 +194,9 @@ export function Generator({
             : nextStyleDurations[nextStyleDurations.length - 1]!.id
       const seatEntries = Object.entries(draft.seats ?? {}).filter((entry): entry is [string, { file: Blob; name: string; type: string }] => Boolean(entry[1]?.file))
       const seatFiles = Object.fromEntries(seatEntries.map(([id, s]) => [id, new File([s.file], s.name, { type: s.type })]))
-      draftRef.current = { file, file2, seats: seatFiles, styleId: nextStyle, durationId: nextDuration, consent: draft.consent === true }
+      draftRef.current = { file, file2, seats: seatFiles, styleId: nextStyle, durationId: nextDuration, tierId: draft.tierId, consent: draft.consent === true }
       setPhotos([
-        { file, previewUrl: URL.createObjectURL(file), uploadId: null },
+        { file, previewUrl: URL.createObjectURL(file), uploadId: null, durationSeconds: draft.durationSeconds },
         file2 ? { file: file2, previewUrl: URL.createObjectURL(file2), uploadId: null } : null,
       ])
       if (Object.keys(seatFiles).length) {
@@ -178,10 +204,13 @@ export function Generator({
       }
       if (isToolMode) {
         setModeId(nextDuration)
+        setTierId(draft.tierId ?? null)
       } else {
         if (nextStyle !== styleId) selectStyle(nextStyle)
         setDurationId(nextDuration)
       }
+      setRestored(true)
+      track('draft_restore')
       setConsent(draft.consent === true)
       rootRef.current?.scrollIntoView({ block: 'start' })
     })
@@ -201,8 +230,8 @@ export function Generator({
     const last = draftRef.current
     const seatsSame =
       last && Object.keys(last.seats).length === Object.keys(seatFiles).length && Object.entries(seatFiles).every(([id, f]) => last.seats[id] === f)
-    if (last && last.file === photoFile && last.file2 === photoFile2 && seatsSame && last.styleId === styleId && last.durationId === draftDurationKey && last.consent === consent) return
-    draftRef.current = { file: photoFile, file2: photoFile2, seats: seatFiles, styleId, durationId: draftDurationKey, consent }
+    if (last && last.file === photoFile && last.file2 === photoFile2 && seatsSame && last.styleId === styleId && last.durationId === draftDurationKey && last.consent === consent && (last.tierId ?? null) === tierId) return
+    draftRef.current = { file: photoFile, file2: photoFile2, seats: seatFiles, styleId, durationId: draftDurationKey, tierId, consent }
     void saveDraft({
       file: photoFile,
       name: photoFile.name,
@@ -211,11 +240,13 @@ export function Generator({
       ...(Object.keys(seatFiles).length ? { seats: Object.fromEntries(Object.entries(seatFiles).map(([id, f]) => [id, { file: f, name: f.name, type: f.type }])) } : {}),
       styleId,
       durationId: draftDurationKey,
+      tierId,
+      durationSeconds: photo?.durationSeconds,
       consent,
     })
     // seatFiles 的内容随 seatPhotos 变化，这里只比较引用
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photoFile, photoFile2, seatPhotos, styleId, draftDurationKey, consent])
+  }, [photoFile, photoFile2, seatPhotos, styleId, draftDurationKey, tierId, consent])
 
   // 已登录时，把还没上传的照片传上去：登录前选的、登录弹窗里登录后的、暂存恢复的都走这里
   useEffect(() => {
@@ -230,17 +261,27 @@ export function Generator({
   // 轮询当前任务直到结束；结束后刷新余额（失败时积分已退回）
   useEffect(() => {
     if (!generation || !isActiveGeneration(generation)) return
+    let cancelled = false
     const timer = setTimeout(async () => {
       try {
         const data = await api<{ generation: Generation }>(`/api/generations/${generation.id}`)
+        if (cancelled) return
         setGeneration(data.generation)
-        if (!isActiveGeneration(data.generation)) await refresh()
+        if (!isActiveGeneration(data.generation)) {
+          onTaskChange?.(data.generation)
+          track('task_finish', { status: data.generation.status })
+          await refresh()
+        }
       } catch (err) {
+        if (cancelled) return
         setError(errorCode(err))
         setGeneration({ ...generation })
       }
     }, POLL_MS)
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [generation, refresh])
 
   async function upload(file: File) {
@@ -329,6 +370,8 @@ export function Generator({
     if (!file) return
     const next = await prepare(file)
     if (!next) return
+    setRestored(false)
+    track('file_select', { kind: site.tool.input.kind })
     setPhotos((current) => (slot === 0 ? [next, current[1]] : [current[0], next]))
     setGeneration(null)
   }
@@ -344,6 +387,7 @@ export function Generator({
   // 点“试试示例”：拉取真实示例文件装进上传槽，走完整的上传 → 队列 → 生成链路
   async function loadSampleFile(sample: ShowcaseSample) {
     if (!sample.tryFile) return
+    track('sample_try', { kind: sample.kind })
     setLoadingSampleId(sample.id)
     setError(null)
     try {
@@ -351,7 +395,7 @@ export function Generator({
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       const blob = await response.blob()
       const file = new File([blob], sample.tryFile.filename, { type: sample.tryFile.mimeType || blob.type || 'image/jpeg' })
-      if (isToolMode && sample.modeId && findToolMode(sample.modeId)) setModeId(sample.modeId)
+      if (!locked && isToolMode && sample.modeId && findToolMode(sample.modeId)) setModeId(sample.modeId)
       await selectFile(file, 0)
     } catch {
       setError('upload_failed')
@@ -365,6 +409,7 @@ export function Generator({
   useEffect(() => {
     if (!sampleRequest || sampleRequest.seq === lastSampleSeq.current) return
     lastSampleSeq.current = sampleRequest.seq
+    if (busy) return
     rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     void loadSampleFile(sampleRequest.sample)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -430,6 +475,8 @@ export function Generator({
         credits: data.generation.creditsCost,
         seats: filled.length + 1,
       })
+      onTaskChange?.(data.generation)
+      setRestored(false)
       draftClearedRef.current = photo.file
       await clearDraft()
       setGeneration(data.generation)
@@ -448,12 +495,49 @@ export function Generator({
   }
 
   const busy = uploading > 0 || submitting || loadingSampleId !== null || (generation !== null && isActiveGeneration(generation))
-  const tryableSamples = TOOL_SAMPLES.filter((s) => Boolean(s.tryFile))
+  // 手机提交后让任务状态和下载操作进入视口
+  useEffect(() => {
+    if (generation && matchMedia('(max-width: 900px)').matches) {
+      rootRef.current?.querySelector('.studio-stage')?.scrollIntoView({ block: 'start' })
+    }
+  }, [generation?.status])
+
+  // 只在用户没有编辑文字时接收剪贴板的图片
+  useEffect(() => {
+    if (busy || site.tool.input.kind !== 'image' || signInOpen) return
+    function paste(event: ClipboardEvent) {
+      if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable], [role=dialog]')) return
+      const file = event.clipboardData?.files[0]
+      if (!file?.type.startsWith('image/')) return
+      event.preventDefault()
+      void selectFile(file, need === 2 && photo && !photos[1] ? 1 : 0)
+    }
+    document.addEventListener('paste', paste)
+    return () => document.removeEventListener('paste', paste)
+  }, [busy, signInOpen, photos, need])
+
+  // 仅清空当前任务的文件和授权，保留处理模式
+  function clearFiles() {
+    if (generation && user) track('process_another')
+    reset()
+    setPhotos([null, null])
+    for (const item of Object.values(seatPhotos)) URL.revokeObjectURL(item.previewUrl)
+    setSeatPhotos({})
+    setConsent(false)
+    setRestored(false)
+    draftRef.current = null
+    draftClearedRef.current = null
+    void clearDraft()
+    rootRef.current?.scrollIntoView({ block: 'start' })
+  }
+
 
   return (
     <section
       ref={rootRef}
-      className="card space-y-5 p-5 shadow-[0_1px_0_var(--line),0_20px_40px_-24px_rgba(0,0,0,0.25)] sm:p-6"
+      className="studio"
+      data-layout={site.tool.heroLayout}
+      data-selected={!!photo}
       aria-labelledby="generator-title"
       data-testid="generator"
     >
@@ -461,9 +545,23 @@ export function Generator({
       <h2 id="generator-title" className="sr-only">
         {g.title}
       </h2>
-      {/* 1. 照片 */}
+      <div className="studio-options">
+      {/* 1. 文件 */}
       <section className="space-y-3">
-        <StepTitle n={1}>{g.stepPhoto}</StepTitle>
+        <div className="flex items-center justify-between gap-2">
+          <StepTitle n={1}>{g.stepPhoto}</StepTitle>
+          <div className="flex items-center gap-3">
+            {site.features.phoneUpload && site.tool.input.kind === 'image' && !phoneOpen ? (
+              <button type="button" disabled={busy} onClick={() => setPhoneOpen(true)}
+                className="hidden items-center gap-1.5 text-xs font-semibold text-muted hover:text-accent-text md:inline-flex"
+                data-testid="phone-upload-open">
+                <Smartphone size={15} />{g.phoneOpen}
+              </button>
+            ) : null}
+            {photo ? <button className="text-xs text-muted hover:text-accent-text" type="button" disabled={busy} onClick={clearFiles}>{c.studio.clear}</button> : null}
+          </div>
+        </div>
+        {restored ? <p role="status" className="text-xs text-accent-text">{c.studio.restore}</p> : null}
         {/* 多人风格的共享文件选择框：键盘与读屏从格子按钮进入，隐藏的 input 不占 Tab 位 */}
         {seatList ? (
           <input
@@ -508,66 +606,23 @@ export function Generator({
         ) : (
           <PhotoDrop photo={photo} uploading={uploading > 0} busy={busy} testId="photo-input" onFile={(file) => void selectFile(file, 0)} />
         )}
-        <p className="text-xs leading-5 text-muted">{!seatList && need === 2 ? g.duoGuidance : g.guidance}</p>
-        {/* 免准备素材一键试跑：装入真实示例文件，走完整的上传与队列生成流程 */}
-        {tryableSamples.length > 0 && !seatList && need === 1 ? (
-          <div className="flex flex-wrap items-center gap-2 pt-0.5" data-testid="sample-picker">
-            <span className="inline-flex items-center gap-1 text-xs text-muted">
-              <Sparkles className="size-3.5 text-accent" aria-hidden />
-              <span>{g.trySampleLabel}</span>
-            </span>
-            {tryableSamples.map((sample) => {
-              const label = c.tool.samples[sample.id as keyof typeof c.tool.samples]?.title ?? sample.id
-              const thumb = sample.kind === 'image' ? sample.before.src : sample.kind === 'video' ? sample.before.poster ?? sample.before.src : null
-              const isLoading = loadingSampleId === sample.id
-              return (
-                <button
-                  key={sample.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void loadSampleFile(sample)}
-                  data-testid={`try-sample-${sample.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-bg-soft px-2.5 py-1 text-xs font-medium text-fg transition hover:border-accent/60 hover:bg-card disabled:opacity-50"
-                >
-                  {isLoading ? (
-                    <Spinner className="size-3.5" />
-                  ) : thumb ? (
-                    <img src={thumb} alt="" className="size-4 rounded-full object-cover" />
-                  ) : null}
-                  <span>{label}</span>
-                </button>
-              )
-            })}
-          </div>
-        ) : null}
-        {/* 桌面访客的照片可能在手机上：按站点开关决定是否显示扫码传图 */}
-        {site.features.phoneUpload ? (
-          phoneOpen ? (
-            <PhoneUploadPanel
-              onPhoto={(file) => void selectFile(file, need === 2 && photos[0] && !photos[1] ? 1 : 0)}
-              onClose={() => setPhoneOpen(false)}
-            />
-          ) : (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setPhoneOpen(true)}
-              className="btn-ghost hidden px-3 py-1.5 text-xs md:inline-flex"
-              data-testid="phone-upload-open"
-            >
-              <Smartphone className="size-4" /> <span>{g.phoneOpen}</span>
-            </button>
-          )
+        {!seatList && need === 2 ? <p className="text-xs text-muted">{g.duoGuidance}</p> : null}
+        <ErrorText code={error} />
+        {phoneOpen ? (
+          <PhoneUploadPanel
+            onPhoto={(file) => void selectFile(file, need === 2 && photos[0] && !photos[1] ? 1 : 0)}
+            onClose={() => setPhoneOpen(false)}
+          />
         ) : null}
       </section>
 
       {/* 2. 工具模式（图片 / 音频工具站）或 风格 + 时长（视频模板） */}
       {isToolMode ? (
         <>
-          {TOOL_MODES.length > 1 ? (
+          {!locked && TOOL_MODES.length > 1 ? (
             <section className="space-y-2.5">
               <StepTitle n={2}>{g.stepStyle}</StepTitle>
-              <div className={`grid gap-2 ${DISPLAY_TOOL_MODES.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`} role="radiogroup" aria-label={g.stepStyle}>
+              <div className="mode-list" role="radiogroup" aria-label={g.stepStyle}>
                 {DISPLAY_TOOL_MODES.map((mode) => {
                   const active = mode.id === currentMode.id
                   const copy = c.tool.modes[mode.id as keyof typeof c.tool.modes]
@@ -580,20 +635,18 @@ export function Generator({
                       aria-checked={active}
                       disabled={busy}
                       data-testid={`mode-${mode.id}`}
-                      onClick={() => setModeId(mode.id)}
-                      className={`flex flex-col gap-1 rounded-xl p-3 text-left transition ${
-                        active
-                          ? 'bg-card shadow-sm ring-2 ring-(--style-ring,var(--ink))'
-                          : 'bg-bg-soft text-muted ring-1 ring-line hover:text-fg'
-                      }`}
+                      onClick={() => { if (!active) { reset(); setModeId(mode.id) } }}
+                      className="mode-option"
                     >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-fg">{copy?.name ?? mode.id}</span>
-                        <span className="rounded-full bg-bg-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text">
-                          {g.creditsLabel(cost)}
-                        </span>
+                      <span className="mode-symbol" aria-hidden>
+                        {site.tool.outputKind === 'audio' ? <AudioLines /> : mode.icon === 'expand' ? <Expand /> : <Sparkles />}
                       </span>
-                      {copy?.tagline ? <span className="text-xs leading-5 text-muted">{copy.tagline}</span> : null}
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold">{copy?.name ?? mode.id}</span>
+                        {copy?.tagline ? <span className="block text-xs text-muted">{copy.tagline}</span> : null}
+                      </span>
+                      <span className="mode-price"><Coins size={14} />{mode.billing.type === 'per_minute' && !photo ? g.perMinute(mode.billing.creditsPerMinute) : g.creditsLabel(active ? activeCredits : cost)}</span>
+                      <span className="mode-check" aria-hidden>{active ? <Check size={12} strokeWidth={3} /> : null}</span>
                     </button>
                   )
                 })}
@@ -602,7 +655,7 @@ export function Generator({
           ) : null}
           {currentMode.billing.type === 'tiers' ? (
             <section className="space-y-3">
-              <StepTitle n={TOOL_MODES.length > 1 ? 3 : 2}>{g.stepLength}</StepTitle>
+              <StepTitle n={!locked && TOOL_MODES.length > 1 ? 3 : 2}>{g.stepLength}</StepTitle>
               <div
                 className={`grid gap-1 rounded-xl bg-bg-soft p-1 ${currentMode.billing.tiers.length === 1 ? 'grid-cols-1' : currentMode.billing.tiers.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}
                 role="radiogroup"
@@ -618,7 +671,7 @@ export function Generator({
                       aria-checked={active}
                       disabled={busy}
                       data-testid={`tier-${tier.id}`}
-                      onClick={() => setTierId(tier.id)}
+                      onClick={() => { if (!active) { reset(); setTierId(tier.id) } }}
                       className={`rounded-lg px-2 py-2 text-center transition ${active ? 'bg-card shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg'}`}
                     >
                       <span className="block text-sm font-semibold">{tier.id}</span>
@@ -632,7 +685,7 @@ export function Generator({
         </>
       ) : (
         <>
-          {STYLES.length > 1 ? (
+          {!locked && STYLES.length > 1 ? (
             <section className="space-y-2.5">
               <StepTitle n={2}>{g.stepStyle}</StepTitle>
               {DISPLAY_STYLES.length > 4 ? (
@@ -651,7 +704,7 @@ export function Generator({
                           disabled={busy}
                           title={`${copy.name} · ${copy.tagline}`}
                           data-testid={`style-${style.id}`}
-                          onClick={() => selectStyle(style.id)}
+                          onClick={() => { if (!active) { reset(); selectStyle(style.id) } }}
                           className={`flex flex-col items-center gap-1.5 rounded-xl p-1.5 text-center transition ${
                             active
                               ? 'bg-card shadow-sm ring-2 ring-(--style-ring,var(--ink))'
@@ -691,7 +744,7 @@ export function Generator({
                         aria-checked={active}
                         disabled={busy}
                         data-testid={`style-${style.id}`}
-                        onClick={() => selectStyle(style.id)}
+                        onClick={() => { if (!active) { reset(); selectStyle(style.id) } }}
                         className={`flex items-center gap-3 rounded-xl p-2 text-left transition ${
                           active
                             ? 'bg-card shadow-sm ring-2 ring-(--style-ring,var(--ink))'
@@ -713,7 +766,7 @@ export function Generator({
 
           {/* 时长 */}
           <section className="space-y-3">
-            <StepTitle n={STYLES.length > 1 ? 3 : 2}>{g.stepLength}</StepTitle>
+            <StepTitle n={!locked && STYLES.length > 1 ? 3 : 2}>{g.stepLength}</StepTitle>
             <div
               className={`grid gap-1 rounded-xl bg-bg-soft p-1 ${styleDurationList.length === 1 ? 'grid-cols-1' : styleDurationList.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}
               role="radiogroup"
@@ -729,7 +782,7 @@ export function Generator({
                     aria-checked={active}
                     disabled={busy}
                     data-testid={`duration-${d.id}`}
-                    onClick={() => setDurationId(d.id)}
+                    onClick={() => { if (!active) { reset(); setDurationId(d.id) } }}
                     className={`rounded-lg px-2 py-2 text-center transition ${active ? 'bg-card shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg'}`}
                   >
                     <span className="block text-sm font-semibold">
@@ -761,8 +814,12 @@ export function Generator({
       ) : null}
 
       {/* CTA */}
-      <div className="space-y-2">
-        {loading ? (
+      <div className="studio-action space-y-2">
+        {generation ? (
+          <button type="button" className="btn-ghost w-full" disabled={busy} onClick={reset}>
+            {busy ? g.processing : generation.status === 'failed' ? c.studio.retry : c.studio.reuse}
+          </button>
+        ) : loading ? (
           <div className="btn-primary w-full py-3.5 opacity-60">
             <Spinner />
           </div>
@@ -775,7 +832,7 @@ export function Generator({
             }}
             data-testid="generator-sign-up"
           >
-            {g.ctaSignUp}
+            {g.ctaSignUp} <ArrowRight size={17} />
           </button>
         ) : shortfall > 0 && coverPack ? (
           <>
@@ -813,12 +870,13 @@ export function Generator({
             className="btn-primary w-full py-3.5"
             disabled={busy}
             onClick={() => {
-              if (checkReady()) void generate()
+              if (rateOnly) rootRef.current?.querySelector<HTMLInputElement>('input[type=file]')?.click()
+              else if (checkReady()) void generate()
             }}
             data-testid="generate"
           >
             {submitting ? <Spinner /> : null}
-            <span>{g.ctaGenerate(activeCredits)}</span>
+            <span>{rateOnly ? g.dropTitle : g.ctaGenerate(activeCredits)}</span>
           </button>
         )}
         {!loading && !user && photo ? (
@@ -828,18 +886,34 @@ export function Generator({
         ) : null}
         {guestPack && !loading ? (
           <p className="text-center text-xs text-muted" data-testid="generator-guest-price">
-            {g.guestPrice(activeCredits, formatPrice(guestPack.priceCents, guestPack.currency))}
+            {rateOnly ?? g.guestPrice(activeCredits, formatPrice(guestPack.priceCents, guestPack.currency))}
           </p>
         ) : null}
         {user ? (
           <p className="text-center text-xs text-muted" data-testid="generator-balance">
-            {`${g.balance(user.credits)}${shortfall > 0 ? ` · ${g.needMore(shortfall)}` : ''}`}
+            {g.balance(user.credits)}{rateOnly ? ` · ${rateOnly}` : !generation && shortfall > 0 ? ` · ${g.needMore(shortfall)}` : ''}
           </p>
         ) : null}
-        <ErrorText code={error} />
       </div>
 
-      {generation ? <GenerationResult generation={generation} inputPreviewUrl={photo?.previewUrl ?? null} onReset={reset} /> : null}
+      </div>
+      <div className="studio-stage" role="region" aria-label={c.studio.preview}>
+        {generation ? (
+          <GenerationResult generation={generation} inputPreviewUrl={photo?.previewUrl ?? null} onReset={clearFiles} />
+        ) : photo ? (
+          photo.file.type.startsWith('image/') ? (
+            <ZoomView><img src={photo.previewUrl} alt={photo.file.name} /></ZoomView>
+          ) : photo.file.type.startsWith('audio/') ? (
+            <audio src={photo.previewUrl} controls className="w-full" />
+          ) : <video src={photo.previewUrl} controls playsInline className="max-h-[420px] w-full" />
+        ) : (
+          <Preview locked={locked} key={isToolMode ? modeId : styleId} modeId={isToolMode ? modeId : styleId} style={currentStyle}
+            busy={busy} onTry={need === 1 && !seatList ? loadSampleFile : undefined} onMode={(id) => {
+            if (isToolMode && findToolMode(id)) setModeId(id)
+            if (!isToolMode && findStyle(id)) selectStyle(id)
+          }} />
+        )}
+      </div>
       {signInOpen && !user ? <SignInModal redirect={pathname} onClose={closeSignIn} /> : null}
     </section>
   )
@@ -945,10 +1019,14 @@ function PhotoDrop({
   label?: string
   onFile: (file: File | undefined) => void
 }) {
-  const g = useContent().generator
+  const { generator: g, studio } = useContent()
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const compact = label !== undefined
+  // 将所选站点的图片示例叠成上传提示。没有示例的站点仍用通用图标
+  const covers = !compact && site.tool.input.kind === 'image'
+    ? TOOL_SAMPLES.flatMap((sample) => sample.kind === 'image' ? [sample.thumb ?? sample.after.src] : []).slice(0, 3)
+    : []
   return (
     <div className={compact ? 'space-y-1.5' : undefined}>
       {label ? <p className="text-xs font-semibold">{label}</p> : null}
@@ -974,18 +1052,19 @@ function PhotoDrop({
           event.preventDefault()
           setDragging(true)
         }}
+        data-drag={dragging}
         onDragLeave={() => setDragging(false)}
         onDrop={(event) => {
           event.preventDefault()
           setDragging(false)
           onFile(event.dataTransfer.files?.[0])
         }}
-        className={`flex w-full items-center justify-center rounded-xl border-2 border-dashed text-center transition ${compact ? 'px-2 py-4' : 'px-4 py-6'} ${
+        className={`drop-zone flex w-full items-center justify-center rounded-xl border-2 border-dashed text-center transition ${compact ? 'px-2 py-4' : 'px-4 py-6'} ${
           dragging ? 'border-accent bg-accent/5' : 'border-line hover:border-fg/40'
         }`}
       >
         {photo ? (
-          <span className={`flex items-center gap-4 text-left ${compact ? 'flex-col gap-2 text-center' : ''}`}>
+          <span className={`flex max-w-full items-center gap-4 text-left ${compact ? 'flex-col gap-2 text-center' : ''}`}>
             {photo.file.type.startsWith('image/') ? (
               <img src={photo.previewUrl} alt="" className={`rounded-lg object-cover ${compact ? 'size-16' : 'size-20'}`} />
             ) : (
@@ -998,20 +1077,25 @@ function PhotoDrop({
                 {uploading ? <Spinner /> : <CircleCheck className="size-4 text-emerald-600" />}
                 <span>{uploading ? g.uploading : g.uploaded}</span>
               </span>
-              <span className="block max-w-xs truncate text-xs text-muted">
-                {photo.file.name}
+              <span className="block truncate text-xs text-muted">
+                {photo.file.name} · {(photo.file.size / 1024 / 1024).toFixed(2)} MB
                 {photo.durationSeconds ? ` · ${g.seconds(photo.durationSeconds)}` : ''}
               </span>
               <span className="block text-xs text-muted underline">{g.change}</span>
             </span>
           </span>
         ) : (
-          <span className="flex flex-col items-center gap-2.5">
-            <span className="grid size-11 place-items-center rounded-full bg-ink text-ink-fg">
-              <Upload className="size-5" />
-            </span>
-            <span className="text-sm font-semibold">{g.dropTitle}</span>
-            {compact ? null : <span className="text-xs text-muted">{g.dropHint}</span>}
+          <span className="drop-content pointer-events-none flex flex-col items-center gap-2">
+            {covers.length ? (
+              <span className="upload-photos" aria-hidden>
+                {covers.map((src, i) => <img key={i} src={src} alt="" />)}
+              </span>
+            ) : (
+              <span className="upload-icon">{site.tool.input.kind === 'image' ? <ImagePlus /> : <FileUp />}</span>
+            )}
+            <span className="choose-file"><Upload size={16} />{dragging ? studio.drop : g.dropTitle}</span>
+            {!compact && site.tool.input.kind === 'image' ? <span className="text-xs">{studio.paste}</span> : null}
+            {!compact ? <span className="text-xs text-muted">{g.dropHint}</span> : null}
           </span>
         )}
       </button>
@@ -1050,12 +1134,14 @@ function GenerationResult({
   const primary = outputs[0] ?? null
 
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-bg-soft p-4" data-testid="generation-status" data-status={generation.status}>
+    <div className="generation-result space-y-3" aria-live="polite" data-testid="generation-status" data-status={generation.status}>
       {isActiveGeneration(generation) ? (
-        <p className="flex items-start gap-2 text-sm">
-          <Spinner className="mt-0.5 size-4 shrink-0" />
-          <span>{generation.status === 'queued' ? g.queued : g.processing}</span>
-        </p>
+        <div className="grid min-h-56 place-content-center justify-items-center gap-4 text-center">
+          <Spinner className="size-8 text-accent" />
+          <strong>{generation.status === 'queued' ? g.queued : g.processing}</strong>
+          <p className="text-sm text-muted">{c.studio.leave}</p>
+          <LocalLink to="/dashboard" className="btn-ghost">{g.viewAll}</LocalLink>
+        </div>
       ) : generation.status === 'succeeded' && primary ? (
         <>
           <p className="flex items-center gap-2 text-sm font-semibold">
@@ -1065,7 +1151,7 @@ function GenerationResult({
             <div className="relative" data-testid="generation-output">
               <AiBadge />
               {outputs.length === 1 && inputPreviewUrl ? (
-                <ImageCompare
+                <ZoomView compare><ImageCompare
                   beforeSrc={inputPreviewUrl}
                   afterSrc={primary.url}
                   beforeLabel={sc.before}
@@ -1073,8 +1159,8 @@ function GenerationResult({
                   beforeAlt={sc.before}
                   afterAlt={sc.after}
                   sliderLabel={sc.sliderLabel}
-                  aspectRatio="4/3"
-                />
+                  aspectRatio="3/2"
+                /></ZoomView>
               ) : (
                 <div className={`grid gap-3 ${outputs.length > 1 ? 'sm:grid-cols-2' : ''}`}>
                   {outputs.map((out) => (
@@ -1115,9 +1201,9 @@ function GenerationResult({
           <p className="text-xs text-muted" data-testid="ai-notice">
             {`${g.aiNotice}${generation.expiresAt ? ` ${g.expiresOn(formatDate(generation.expiresAt, locale))}` : ''}`}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="result-actions flex flex-wrap gap-2">
             {outputs.map((out) => (
-              <a key={out.key} href={`${out.url}?download=1`} className="btn-primary px-4 py-2" download>
+              <a key={out.key} href={`${out.url}?download=1`} className="btn-primary px-4 py-2" onClick={() => track('result_download', { kind: out.kind })} download>
                 <Download className="size-4" /> <span>{outputs.length > 1 ? `${g.download} · ${out.label}` : g.download}</span>
               </a>
             ))}
@@ -1134,6 +1220,7 @@ function GenerationResult({
           <p className="flex items-center gap-2 font-semibold text-red-600 dark:text-red-400">
             <CircleAlert className="size-4" /> <span>{g.failed}</span>
           </p>
+          {generation.errorCode && Object.hasOwn(c.errors, generation.errorCode) ? <ErrorText code={generation.errorCode} /> : <p>{c.studio.check}</p>}
           {generation.refunded ? <p className="text-muted">{g.refunded}</p> : null}
           <button type="button" className="btn-ghost px-4 py-2" onClick={onReset}>
             {g.makeAnother}

@@ -13,6 +13,7 @@ test('反馈浮窗：公开页面右下角打开，匿名提交（邮箱留空�
   await expect(page.getByRole('dialog')).toBeVisible()
   // 内容太短时不能提交
   await expect(page.getByTestId('feedback-send')).toBeDisabled()
+  await expect(page.getByTestId('feedback-dialog').locator('a[href$="/contact"]')).toHaveCount(0)
   await page.getByTestId('feedback-type-bug').click()
   await page.getByTestId('feedback-message').fill(text)
   await page.getByTestId('feedback-send').click()
@@ -52,7 +53,18 @@ test('反馈接口：太短或太长返回 400，未知类型记为 other，只�
   }
 })
 
-test('反馈浮窗：中文页面显示中文文案', async ({ page }) => {
+test('反馈浮窗：桌面显示 Feedback 文字，手机保留本地化文案', async ({ page }) => {
   await page.goto('/zh')
-  await expect(page.getByTestId('feedback-button')).toHaveText(content.zh.feedback.button)
+  const button = page.getByTestId('feedback-button')
+  for (const width of [1024, 1366, 1441]) {
+    await page.setViewportSize({ width, height: 768 })
+    await expect(button).toHaveText('Feedback', { useInnerText: true })
+    await expect(button).toHaveCSS('position', 'fixed')
+    await expect(button).toBeInViewport()
+  }
+  await button.click()
+  await expect(page.getByRole('dialog')).toContainText(content.zh.feedback.title)
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(button).toHaveText(content.zh.feedback.button, { useInnerText: true })
 })

@@ -66,8 +66,8 @@ function SharePage() {
 
   const reportHref = `${lp('/report')}?content=${encodeURIComponent(absoluteUrl(lp(`/v/${share.id}`)))}`
   return (
-    <section className="container-page grid max-w-5xl gap-10 py-16 md:grid-cols-[minmax(0,360px)_1fr] md:items-center" data-testid="share-page">
-      <div className="relative mx-auto aspect-[9/16] w-full max-w-[360px] overflow-hidden rounded-2xl bg-black shadow-sm ring-1 ring-line">
+    <section className="container-page grid max-w-5xl gap-6 py-8 text-center md:grid-cols-[minmax(0,360px)_1fr] md:items-center md:gap-16 md:py-16 md:text-left" data-testid="share-page">
+      <div className="relative mx-auto aspect-[9/16] w-full max-w-[min(360px,36dvh)] overflow-hidden rounded-[20px] bg-black shadow-xl ring-1 ring-line">
         <AiBadge />
         <video src={share.videoUrl} controls playsInline preload="metadata" className="size-full object-contain" data-testid="share-video" />
       </div>
@@ -78,7 +78,7 @@ function SharePage() {
         <a href={`${lp('/')}#create`} className="btn-primary mt-8">
           {t.cta}
         </a>
-        <p className="mt-10 text-xs text-muted">
+        <p className="mt-8 border-t border-line pt-5 text-sm text-muted">
           {t.reportPrompt}{' '}
           <a href={reportHref} className="underline underline-offset-2" data-testid="share-report">
             {t.report}
