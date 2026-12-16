@@ -338,7 +338,8 @@ e2e 跑在本地 dev server 上，支付、视频、审核服务商都是 mock�
   - 内容少于 3 个字符时发送按钮禁用；匿名、邮箱留空也能提交；后台留言的 topic 为 `feedback_bug`，正文末尾带 `[page] /pricing`；管理员收到主题含“新留言：反馈·Bug”的提醒。
 - `feedback.spec.ts` › `反馈接口：太短或太长返回 400，未知类型记为 other，只收站内路径`
   - 少于 3 或超过 2000 字符返回 400 `invalid_message`；未知类型落为 `feedback_other`；`page` 不是站内路径（完整 URL）时丢弃。
-- `feedback.spec.ts` › `反馈浮窗：桌面显示 Feedback 文字，手机保留本地化文案`
+- `feedback.spec.ts` › `反馈浮窗：桌面显示 Feedback 文字，平板显示本地化文案，手机仅显示图标按钮`
+  - 桌面（1024/1366/1441）展示 `Feedback` 文字，平板（768）展示本地化文案，手机（390）收口为 `44×44px` 圆形纯图标浮钮并保留 `aria-label` 与 `sr-only` 无障碍文案。
 
 ## P1 生成器草稿与手机传图
 

@@ -53,7 +53,7 @@ test('反馈接口：太短或太长返回 400，未知类型记为 other，只�
   }
 })
 
-test('反馈浮窗：桌面显示 Feedback 文字，手机保留本地化文案', async ({ page }) => {
+test('反馈浮窗：桌面显示 Feedback 文字，平板显示本地化文案，手机仅显示图标按钮', async ({ page }) => {
   await page.goto('/zh')
   const button = page.getByTestId('feedback-button')
   for (const width of [1024, 1366, 1441]) {
@@ -65,6 +65,12 @@ test('反馈浮窗：桌面显示 Feedback 文字，手机保留本地化文案'
   await button.click()
   await expect(page.getByRole('dialog')).toContainText(content.zh.feedback.title)
   await page.keyboard.press('Escape')
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 768, height: 1024 })
   await expect(button).toHaveText(content.zh.feedback.button, { useInnerText: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(button).toHaveAttribute('aria-label', content.zh.feedback.button)
+  const box = await button.boundingBox()
+  expect(box).not.toBeNull()
+  expect(Math.round(box!.width)).toBe(44)
+  expect(Math.round(box!.height)).toBe(44)
 })

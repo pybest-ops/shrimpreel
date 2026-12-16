@@ -24,12 +24,14 @@ export function FeedbackWidget() {
       <button
         type="button"
         data-testid="feedback-button"
+        aria-label={t.button}
+        title={t.button}
         onClick={() => setOpen(true)}
-        className="fixed right-5 bottom-5 z-30 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-ink-fg shadow-lg transition hover:scale-105 max-sm:right-4 max-sm:bottom-4 max-sm:px-4 max-sm:py-2.5"
+        className="fixed right-5 bottom-5 z-30 inline-flex items-center justify-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-ink-fg shadow-lg transition hover:scale-105 max-sm:right-3 max-sm:bottom-3 max-sm:size-11 max-sm:gap-0 max-sm:p-0"
       >
-        <MessageCircle className="size-5" aria-hidden />
+        <MessageCircle className="size-5 shrink-0" aria-hidden />
         <span className="max-[901px]:hidden">{t.desktopButton}</span>
-        <span className="min-[901px]:hidden">{t.button}</span>
+        <span className="max-sm:sr-only min-[901px]:hidden">{t.button}</span>
       </button>
       {open ? <FeedbackDialog onClose={() => setOpen(false)} /> : null}
     </>
