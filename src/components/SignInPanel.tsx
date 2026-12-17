@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorCode } from '#/lib/api'
-import { useContent } from '#/lib/i18n'
+import { useContent, useLocalePath } from '#/lib/i18n'
 import { useSession } from '#/lib/session'
 import { EmailSignIn } from './EmailSignIn'
-import { ErrorText, GoogleIcon, LocalLink, Spinner } from './ui'
+import { ErrorText, GoogleIcon, Spinner } from './ui'
 
 // 登录方式的通用面板：登录页和生成器的登录弹窗共用，改一处两边都生效。
 // Google 登录整页跳转，跳之前先调 onBeforeGoogle（生成器用它把已选照片暂存到本地）；
@@ -18,6 +18,7 @@ export function SignInPanel({
   onBeforeGoogle?: () => Promise<void> | void
 }) {
   const t = useContent().signIn
+  const lp = useLocalePath()
   const { config, loading, refresh } = useSession()
   const [devEmail, setDevEmail] = useState('demo@example.com')
   const [pending, setPending] = useState(false)
@@ -85,9 +86,27 @@ export function SignInPanel({
       ) : null}
       <ErrorText code={error} />
       <p className="text-center text-xs text-muted">
-        <LocalLink to="/terms-of-service" className="underline">
-          {t.legal}
-        </LocalLink>
+        {t.legalParts.prefix}
+        <a
+          href={lp('/terms-of-service')}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-fg"
+          data-testid="sign-in-terms-link"
+        >
+          {t.legalParts.terms}
+        </a>
+        {t.legalParts.and}
+        <a
+          href={lp('/privacy-policy')}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-fg"
+          data-testid="sign-in-privacy-link"
+        >
+          {t.legalParts.privacy}
+        </a>
+        {t.legalParts.suffix}
       </p>
     </div>
   )

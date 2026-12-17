@@ -500,6 +500,8 @@ export function en(s: S) {
       sentBody: 'Every message gets read. If you left an email, we may reply.',
       done: 'Done',
       close: 'Close feedback dialog',
+      discardDraft: 'Discard draft',
+      draftSaved: 'Draft saved',
     },
     support: { label: 'Help & support' },
     // 统计同意横幅：配置了 GA4 或 Clarity 时出现；bodyOptOut 用于默认开启统计 Cookie 的地区（从页脚打开时）
@@ -536,6 +538,13 @@ export function en(s: S) {
       devEmail: 'Email',
       devSubmit: 'Sign in as this email',
       legal: 'By continuing you agree to our Terms of Service and Privacy Policy.',
+      legalParts: {
+        prefix: 'By continuing you agree to our ',
+        terms: 'Terms of Service',
+        and: ' and ',
+        privacy: 'Privacy Policy',
+        suffix: '.',
+      },
       notConfigured: 'Google sign-in is not configured yet.',
     },
     dashboard: {

@@ -444,6 +444,8 @@ export function zh(s: S): Content {
       sentBody: '每条留言都会有人看；留了邮箱的话，我们可能会回复你。',
       done: '完成',
       close: '关闭反馈窗口',
+      discardDraft: '放弃草稿',
+      draftSaved: '已暂存草稿',
     },
     consent: {
       title: '统计 Cookie',
@@ -476,6 +478,13 @@ export function zh(s: S): Content {
       devEmail: '邮箱',
       devSubmit: '以该邮箱登录',
       legal: '继续即表示你同意我们的服务条款和隐私政策。',
+      legalParts: {
+        prefix: '继续即表示你同意我们的',
+        terms: '服务条款',
+        and: '与',
+        privacy: '隐私政策',
+        suffix: '。',
+      },
       notConfigured: '尚未配置 Google 登录。',
     },
     dashboard: {

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useContent } from '#/lib/i18n'
 import { useSession } from '#/lib/session'
+import { useDialogFocus } from '#/lib/use-dialog-focus'
 import { SignInPanel } from './SignInPanel'
 import { BrandIcon } from './ui'
 
@@ -30,29 +31,17 @@ export function SignInModal({
     if (user) onClose()
   }, [user, onClose])
 
+  useDialogFocus(dialogRef, true)
+
   useEffect(() => {
-    // 弹窗打开后把键盘焦点保留在表单，关闭后回到原按钮
-    const previous = document.activeElement
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
-      if (event.key === 'Tab') {
-        const fields = dialogRef.current?.querySelectorAll<HTMLElement>('button:enabled, input:enabled, a[href]')
-        if (!fields?.length) return
-        const first = fields[0]!
-        const last = fields[fields.length - 1]!
-        if (event.shiftKey ? document.activeElement === first || document.activeElement === dialogRef.current : document.activeElement === last) {
-          event.preventDefault()
-          ;(event.shiftKey ? last : first).focus()
-        }
-      }
     }
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', onKey)
-    dialogRef.current?.focus()
     return () => {
       document.body.style.overflow = overflow
-      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
       window.removeEventListener('keydown', onKey)
     }
   }, [onClose])
