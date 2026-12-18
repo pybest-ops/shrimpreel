@@ -131,10 +131,11 @@ export function Nav() {
           <AccountButton />
           <button
             type="button"
-            className="grid size-9 place-items-center rounded-full hover:bg-bg-soft lg:hidden"
+            className="grid size-11 place-items-center rounded-full hover:bg-bg-soft lg:hidden"
             ref={toggle}
             aria-label={c.nav.menu}
             aria-expanded={open}
+            data-testid="mobile-nav-toggle"
             onClick={() => open ? close() : setOpen(true)}
           >
             {open ? <X className="size-5" /> : <Menu className="size-5" />}
@@ -254,7 +255,7 @@ export function ThemeToggle() {
     setTheme(next)
   }
   return (
-    <button type="button" onClick={toggle} aria-label={c.nav.toggleTheme} className="grid size-9 place-items-center rounded-full hover:bg-bg-soft">
+    <button type="button" onClick={toggle} aria-label={c.nav.toggleTheme} className="grid size-11 place-items-center rounded-full hover:bg-bg-soft sm:size-9">
       {theme === 'dark' ? <Moon className="size-4.5" /> : <Sun className="size-4.5" />}
     </button>
   )

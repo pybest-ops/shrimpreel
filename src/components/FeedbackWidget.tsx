@@ -174,99 +174,119 @@ function FeedbackDialog({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-end overflow-y-auto bg-black/60 p-4 sm:place-items-center" onClick={onClose} data-testid="feedback-dialog">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center sm:p-4" onClick={onClose} data-testid="feedback-dialog">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="feedback-title"
         tabIndex={-1}
-        className="card relative w-full max-w-xl p-6 outline-none max-sm:p-5"
+        className="card relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-xl flex-col overflow-hidden p-0 outline-none sm:max-h-[calc(100dvh-2rem)]"
         onClick={(event) => event.stopPropagation()}
       >
-        <button type="button" onClick={onClose} aria-label={t.close} className="absolute top-3 right-3 grid size-8 place-items-center rounded-full text-muted hover:bg-bg-soft hover:text-fg">
-          <X className="size-4" />
-        </button>
-        {state === 'sent' ? (
-          <div className="py-6 text-center" data-testid="feedback-sent">
-            <CircleCheck className="mx-auto size-10 text-emerald-600" />
-            <h2 id="feedback-title" className="mt-4 font-display text-2xl">
-              {t.sentTitle}
-            </h2>
-            <p className="mt-2 text-sm text-muted">{t.sentBody}</p>
-            <button type="button" className="btn-primary mt-6 w-full" onClick={onClose}>
-              {t.done}
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="space-y-5">
-            <div className="pr-8">
-              <p className="eyebrow text-muted">{t.eyebrow}</p>
-              <h2 id="feedback-title" className="mt-1 font-display text-2xl">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line/60 px-5 py-3.5 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <p className="eyebrow text-muted">{t.eyebrow}</p>
+            {state === 'sent' ? null : (
+              <h2 id="feedback-title" className="mt-0.5 font-display text-xl sm:text-2xl">
                 {t.title}
               </h2>
-              <p className="mt-2 text-sm text-muted">{t.body}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.close}
+            data-testid="feedback-close"
+            className="grid size-11 -mt-1.5 -mr-2 shrink-0 place-items-center rounded-full text-muted hover:bg-bg-soft hover:text-fg"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5" data-testid="feedback-body">
+          {state === 'sent' ? (
+            <div className="py-4 text-center" data-testid="feedback-sent">
+              <CircleCheck className="mx-auto size-10 text-emerald-600" />
+              <h2 id="feedback-title" className="mt-4 font-display text-2xl">
+                {t.sentTitle}
+              </h2>
+              <p className="mt-2 text-sm text-muted">{t.sentBody}</p>
+              <button type="button" className="btn-primary mt-6 w-full" onClick={onClose}>
+                {t.done}
+              </button>
             </div>
-            <fieldset>
-              <legend className="sr-only">{t.typeLegend}</legend>
-              <div className="grid grid-cols-4 gap-2 max-sm:grid-cols-2">
-                {TYPES.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={type === value}
-                    data-testid={`feedback-type-${value}`}
-                    onClick={() => onUpdateDraft({ type: value })}
-                    className={`rounded-(--field-radius) border px-2 py-3 text-sm font-semibold transition ${type === value ? 'border-fg bg-bg-soft text-fg' : 'border-line bg-card text-muted hover:border-fg'}`}
-                  >
-                    {t.types[value]}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            <label className="block space-y-1.5 text-sm font-medium">
-              <span>{t.message}</span>
-              <textarea
-                className="input min-h-32"
-                data-testid="feedback-message"
-                required
-                minLength={3}
-                maxLength={MAX_MESSAGE}
-                value={message}
-                placeholder={t.placeholder}
-                onChange={(e) => onUpdateDraft({ message: e.target.value })}
-              />
-              <span className="flex items-center justify-between text-xs font-normal text-muted tabular-nums">
-                <span>
-                  {hasDraft ? (
+          ) : (
+            <form onSubmit={submit} className="space-y-4 sm:space-y-5">
+              <p className="text-sm text-muted">{t.body}</p>
+              <fieldset>
+                <legend className="sr-only">{t.typeLegend}</legend>
+                <div className="grid grid-cols-4 gap-2 max-sm:grid-cols-2">
+                  {TYPES.map((value) => (
                     <button
+                      key={value}
                       type="button"
-                      onClick={onDiscardDraft}
-                      data-testid="feedback-discard"
-                      className="inline-flex items-center gap-1 font-medium text-muted transition hover:text-fg"
+                      aria-pressed={type === value}
+                      data-testid={`feedback-type-${value}`}
+                      onClick={() => onUpdateDraft({ type: value })}
+                      className={`min-h-11 rounded-(--field-radius) border px-2 py-2.5 text-sm font-semibold transition ${type === value ? 'border-fg bg-bg-soft text-fg' : 'border-line bg-card text-muted hover:border-fg'}`}
                     >
-                      <Trash2 className="size-3.5" aria-hidden /> {t.discardDraft}
+                      {t.types[value]}
                     </button>
-                  ) : null}
+                  ))}
+                </div>
+              </fieldset>
+              <label className="block space-y-1.5 text-sm font-medium">
+                <span>{t.message}</span>
+                <textarea
+                  className="input min-h-28 text-base sm:min-h-32 sm:text-sm"
+                  data-testid="feedback-message"
+                  required
+                  minLength={3}
+                  maxLength={MAX_MESSAGE}
+                  value={message}
+                  placeholder={t.placeholder}
+                  onChange={(e) => onUpdateDraft({ message: e.target.value })}
+                />
+                <span className="flex items-center justify-between text-xs font-normal text-muted tabular-nums">
+                  <span>
+                    {hasDraft ? (
+                      <button
+                        type="button"
+                        onClick={onDiscardDraft}
+                        data-testid="feedback-discard"
+                        className="inline-flex items-center gap-1 font-medium text-muted transition hover:text-fg"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden /> {t.discardDraft}
+                      </button>
+                    ) : null}
+                  </span>
+                  <span>
+                    {message.length}/{MAX_MESSAGE}
+                  </span>
                 </span>
+              </label>
+              <label className="block space-y-1.5 text-sm font-medium">
                 <span>
-                  {message.length}/{MAX_MESSAGE}
+                  {t.email} <span className="font-normal text-muted">{t.optional}</span>
                 </span>
-              </span>
-            </label>
-            <label className="block space-y-1.5 text-sm font-medium">
-              <span>
-                {t.email} <span className="font-normal text-muted">{t.optional}</span>
-              </span>
-              <input className="input" type="text" maxLength={200} autoComplete="email" value={email} placeholder={t.emailPlaceholder} onChange={(e) => onUpdateDraft({ email: e.target.value })} />
-            </label>
-            {siteKey ? <Turnstile siteKey={siteKey} onToken={setToken} resetKey={resetKey} /> : null}
-            <ErrorText code={error} />
-            <button type="submit" className="btn-primary w-full" data-testid="feedback-send" disabled={state === 'sending' || message.trim().length < 3 || Boolean(siteKey && !token)}>
-              {state === 'sending' ? <Spinner /> : null} {t.send}
-            </button>
-          </form>
-        )}
+                <input
+                  className="input text-base sm:text-sm"
+                  type="text"
+                  maxLength={200}
+                  autoComplete="email"
+                  value={email}
+                  placeholder={t.emailPlaceholder}
+                  onChange={(e) => onUpdateDraft({ email: e.target.value })}
+                />
+              </label>
+              {siteKey ? <Turnstile siteKey={siteKey} onToken={setToken} resetKey={resetKey} /> : null}
+              <ErrorText code={error} />
+              <button type="submit" className="btn-primary w-full" data-testid="feedback-send" disabled={state === 'sending' || message.trim().length < 3 || Boolean(siteKey && !token)}>
+                {state === 'sending' ? <Spinner /> : null} {t.send}
+              </button>
+            </form>
+          )}
+        </div>
       </div>
     </div>,
     document.body,
