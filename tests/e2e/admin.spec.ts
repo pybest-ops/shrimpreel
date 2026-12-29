@@ -15,7 +15,12 @@ test('未登录与普通用户进不了后台，后台接口同样拒绝', async
   expect((await page.request.get('/api/admin/stats')).status()).toBe(401)
   expect((await page.request.get('/api/admin/roadmap')).status()).toBe(401)
 
-  await devLogin(page.request, uniqueEmail('normal'))
+  await page.getByTestId('admin-sign-in').click()
+  await expect(page.getByTestId('sign-in-modal')).toContainText('登录管理后台')
+  await page.getByTestId('dev-email').fill(uniqueEmail('normal'))
+  await page.getByTestId('dev-login').click()
+  await expect(page.getByTestId('admin-denied')).toContainText('不是管理员')
+  await expect(page).toHaveURL(`${ORIGIN}/admin/roadmap`)
   await page.goto('/admin/users')
   await expect(page.getByTestId('admin-denied')).toContainText('不是管理员')
   expect((await page.request.get('/api/admin/stats')).status()).toBe(403)

@@ -4,12 +4,27 @@ import { CONSENT_REQUIRED } from './consent'
 import { captureAttribution, track } from './attribution'
 import { clearDraft } from './photo-draft'
 
+export type SignInModalOptions = {
+  redirect?: string
+  initialError?: string
+  title?: string
+  body?: string
+  onBeforeGoogle?: () => Promise<void> | void
+}
+
+export type SignInRequest = SignInModalOptions & {
+  redirect: string
+}
+
 type SessionState = {
   user: PublicUser | null
   config: ClientConfig | null
   loading: boolean
   refresh: () => Promise<void>
   signOut: () => Promise<void>
+  signInRequest: SignInRequest | null
+  openSignIn: (options?: SignInModalOptions) => void
+  closeSignIn: () => void
 }
 
 const SessionContext = createContext<SessionState | null>(null)
@@ -18,8 +33,21 @@ const SessionContext = createContext<SessionState | null>(null)
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null)
   const [config, setConfig] = useState<ClientConfig | null>(null)
+  // 已打开站内弹窗后，本次页面访问不再重复提示 Google 一键登录。
+  const [oneTapDismissed, setOneTapDismissed] = useState(false)
   const [oneTapNonce, setOneTapNonce] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [signInRequest, setSignInRequest] = useState<SignInRequest | null>(null)
+
+  const openSignIn = useCallback((options: SignInModalOptions = {}) => {
+    const fallback = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}${window.location.hash}` : '/'
+    setOneTapDismissed(true)
+    setSignInRequest({ ...options, redirect: options.redirect || fallback })
+  }, [])
+
+  const closeSignIn = useCallback(() => {
+    setSignInRequest(null)
+  }, [])
 
   const refresh = useCallback(async () => {
     try {
@@ -43,9 +71,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
+    // Google 授权失败时只提示一次，去掉错误标记，保留原页面参数和锚点。
+    const failure = location.hash.match(/[#&]signInError=([a-zA-Z0-9_]+)$/)
+    if (failure) {
+      history.replaceState(history.state, '', location.href.slice(0, -failure[0].length))
+      openSignIn({ initialError: failure[1] })
+    }
     captureAttribution(CONSENT_REQUIRED)
     void refresh()
-  }, [refresh])
+  }, [refresh, openSignIn])
 
   // 新账号（创建 10 分钟内）首次出现时上报 GA4 sign_up；OAuth 跳转和 dev 登录都会走到这里
   useEffect(() => {
@@ -67,11 +101,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     track('sign_up', { method: method ?? (config?.googleClientId ? 'google' : 'dev') })
   }, [user, config])
 
-  const value = useMemo(() => ({ user, config, loading, refresh, signOut }), [user, config, loading, refresh, signOut])
+  useEffect(() => {
+    if (user) setSignInRequest(null)
+  }, [user])
+
+  const value = useMemo(
+    () => ({ user, config, loading, refresh, signOut, signInRequest, openSignIn, closeSignIn }),
+    [user, config, loading, refresh, signOut, signInRequest, openSignIn, closeSignIn],
+  )
   return (
     <SessionContext.Provider value={value}>
       {children}
-      {!loading && !user && config?.googleClientId ? <GoogleOneTap clientId={config.googleClientId} initialNonce={oneTapNonce} onSignedIn={refresh} /> : null}
+      {!loading && !user && !oneTapDismissed && config?.googleClientId ? <GoogleOneTap clientId={config.googleClientId} initialNonce={oneTapNonce} onSignedIn={refresh} /> : null}
     </SessionContext.Provider>
   )
 }
@@ -80,12 +121,6 @@ export function useSession() {
   const value = useContext(SessionContext)
   if (!value) throw new Error('useSession must be used inside SessionProvider')
   return value
-}
-
-// 登录入口：开了邮箱登录时去登录页（Google 和邮箱都能选）；只有 Google 时直接跳 OAuth；都没有时去登录页（本地 dev 登录）
-export function signInHref(config: ClientConfig | null, redirect: string, signInPath: string) {
-  if (config?.googleClientId && !config.emailSignIn) return `/api/auth/google/start?redirect=${encodeURIComponent(redirect)}`
-  return `${signInPath}?redirect=${encodeURIComponent(redirect)}`
 }
 
 type GoogleId = {
@@ -99,9 +134,11 @@ type GoogleId = {
 }
 
 function GoogleOneTap({ clientId, initialNonce, onSignedIn }: { clientId: string; initialNonce: string | null; onSignedIn: () => Promise<void> }) {
+  // 一键登录遇到账号冲突时在当前页提示。
+  const { openSignIn } = useSession()
   const initialNonceRef = useRef(initialNonce)
   useEffect(() => {
-    if (location.pathname.startsWith('/admin') || location.pathname.includes('sign-in')) return
+    if (location.pathname.startsWith('/admin')) return
     let cancelled = false
     let nonce: Promise<string | null> | null = null
     const start = async () => {
@@ -124,7 +161,7 @@ function GoogleOneTap({ clientId, initialNonce, onSignedIn }: { clientId: string
           } catch (error) {
             const code = errorCode(error)
             // 账号问题要让用户看到原因（例如这个邮箱已绑定另一个 Google 账号），其余失败只记日志
-            if (code.startsWith('account_')) location.href = `/sign-in?error=${encodeURIComponent(code)}`
+            if (code.startsWith('account_')) openSignIn({ initialError: code })
             else console.error('one tap failed', error)
           }
         },
@@ -157,6 +194,6 @@ function GoogleOneTap({ clientId, initialNonce, onSignedIn }: { clientId: string
       cancelled = true
       ;(window as unknown as { google?: GoogleId }).google?.accounts.id.cancel()
     }
-  }, [clientId, onSignedIn])
+  }, [clientId, onSignedIn, openSignIn])
   return null
 }

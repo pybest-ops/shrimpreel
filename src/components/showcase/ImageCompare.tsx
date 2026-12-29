@@ -1,6 +1,6 @@
 import { ChevronsLeftRight } from 'lucide-react'
 import { track } from '#/lib/attribution'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export interface ImageCompareProps {
   beforeSrc: string
@@ -16,7 +16,8 @@ export interface ImageCompareProps {
   priority?: boolean
 }
 
-// 图片前后拖拽对比滑块：支持鼠标、触控拖拽与键盘左右键，去背景站点可开启透明棋盘格底纹
+// 图片前后拖拽对比滑块：支持鼠标、触控拖拽与键盘左右键，去背景站点可开启透明棋盘格底纹。
+// 拖拽期间用 rAF 直接更新 DOM 样式，松手再同步 React state，避免每帧重渲染拉高 INP。
 export function ImageCompare({
   beforeSrc,
   afterSrc,
@@ -31,14 +32,52 @@ export function ImageCompare({
   priority = false,
 }: ImageCompareProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const beforeLayerRef = useRef<HTMLDivElement>(null)
+  const sliderRef = useRef<HTMLDivElement>(null)
+  const draggingRef = useRef(false)
+  const percentRef = useRef(50)
+  const rafRef = useRef<number | null>(null)
   const [percent, setPercent] = useState(50)
-  const [dragging, setDragging] = useState(false)
 
-  const updateFromClientX = useCallback((clientX: number) => {
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect || rect.width <= 0) return
-    const next = Math.round(Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100)))
-    setPercent(next)
+  const applyPercentDom = useCallback((next: number) => {
+    percentRef.current = next
+    if (beforeLayerRef.current) {
+      beforeLayerRef.current.style.clipPath = `var(--compare-clip, inset(0 ${100 - next}% 0 0))`
+    }
+    if (sliderRef.current) {
+      sliderRef.current.style.left = `${next}%`
+      sliderRef.current.setAttribute('aria-valuenow', String(next))
+    }
+  }, [])
+
+  const scheduleFromClientX = useCallback(
+    (clientX: number, immediate = false) => {
+      const rect = containerRef.current?.getBoundingClientRect()
+      if (!rect || rect.width <= 0) return
+      const next = Math.round(Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100)))
+      if (immediate) {
+        if (rafRef.current !== null) {
+          cancelAnimationFrame(rafRef.current)
+          rafRef.current = null
+        }
+        applyPercentDom(next)
+        return
+      }
+      percentRef.current = next
+      if (rafRef.current === null) {
+        rafRef.current = requestAnimationFrame(() => {
+          rafRef.current = null
+          applyPercentDom(percentRef.current)
+        })
+      }
+    },
+    [applyPercentDom],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+    }
   }, [])
 
   return (
@@ -49,21 +88,29 @@ export function ImageCompare({
       onPointerDown={(event) => {
         if (event.currentTarget.closest('[data-paired=true]')) return
         event.currentTarget.setPointerCapture(event.pointerId)
-        setDragging(true)
+        draggingRef.current = true
         track('compare_drag')
-        updateFromClientX(event.clientX)
+        scheduleFromClientX(event.clientX, true)
       }}
       onPointerMove={(event) => {
-        if (!dragging) return
-        updateFromClientX(event.clientX)
+        if (!draggingRef.current) return
+        scheduleFromClientX(event.clientX)
       }}
       onPointerUp={(event) => {
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
           event.currentTarget.releasePointerCapture(event.pointerId)
         }
-        setDragging(false)
+        if (draggingRef.current) {
+          draggingRef.current = false
+          setPercent(percentRef.current)
+        }
       }}
-      onPointerCancel={() => setDragging(false)}
+      onPointerCancel={() => {
+        if (draggingRef.current) {
+          draggingRef.current = false
+          setPercent(percentRef.current)
+        }
+      }}
       className={`relative w-full select-none overflow-hidden rounded-xl border border-line touch-pan-y ${checkerboard ? 'bg-checkerboard' : 'bg-bg-soft'}`}
     >
       {/* 两层分别裁剪，双栏放大时始终显示同一区域 */}
@@ -71,7 +118,7 @@ export function ImageCompare({
         <img src={afterSrc} alt={afterAlt} loading={priority ? 'eager' : 'lazy'}
           decoding="async" draggable={false} className="size-full object-cover" />
       </div>
-      <div className="compare-layer" style={{ clipPath: `var(--compare-clip, inset(0 ${100 - percent}% 0 0))` }}>
+      <div ref={beforeLayerRef} className="compare-layer" style={{ clipPath: `var(--compare-clip, inset(0 ${100 - percent}% 0 0))` }}>
         <img src={beforeSrc} alt={beforeAlt} loading={priority ? 'eager' : 'lazy'}
           decoding="async" draggable={false} className="size-full object-cover" />
       </div>
@@ -86,6 +133,7 @@ export function ImageCompare({
 
       {/* 分割线与可聚焦滑块手柄 */}
       <div
+        ref={sliderRef}
         role="slider"
         tabIndex={0}
         aria-label={sliderLabel}
@@ -97,15 +145,25 @@ export function ImageCompare({
           const step = event.shiftKey ? 10 : 5
           if (event.key === 'ArrowLeft') {
             event.preventDefault()
-            setPercent((p) => Math.max(0, p - step))
+            setPercent((p) => {
+              const next = Math.max(0, p - step)
+              percentRef.current = next
+              return next
+            })
           } else if (event.key === 'ArrowRight') {
             event.preventDefault()
-            setPercent((p) => Math.min(100, p + step))
+            setPercent((p) => {
+              const next = Math.min(100, p + step)
+              percentRef.current = next
+              return next
+            })
           } else if (event.key === 'Home') {
             event.preventDefault()
+            percentRef.current = 0
             setPercent(0)
           } else if (event.key === 'End') {
             event.preventDefault()
+            percentRef.current = 100
             setPercent(100)
           }
         }}

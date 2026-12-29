@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { site } from '#/config/site'
-import { photoProblem } from '#/lib/prepare-photo'
+import { isHeicFile, photoProblem, preparePhoto } from '#/lib/prepare-photo'
 import { imageProblem, imageSize } from '#/server/media'
 import { base64Decode, base64Encode } from '#/server/util'
 
@@ -47,6 +47,22 @@ describe('照片尺寸检查（浏览器 photoProblem / 上传接口 imageProble
 
   it('读不出尺寸就放行', () => {
     expect(imageProblem(null)).toBeNull()
+  })
+
+  it('传入工具站自定义 imageConstraints 时按传入阈值校验', () => {
+    const constraints = { minSide: 64, maxRatio: 6 }
+    expect(photoProblem(100, 133, constraints)).toBeNull()
+    expect(photoProblem(320, 1700, constraints)).toBeNull()
+    expect(photoProblem(63, 120, constraints)).toBe('photo_too_small')
+    expect(photoProblem(100, 601, constraints)).toBe('photo_bad_ratio')
+  })
+
+  it('HEIC 识别与无 createImageBitmap 环境兜底返回 heic_unsupported', async () => {
+    expect(isHeicFile({ name: 'IMG_1024.HEIC', type: '' })).toBe(true)
+    expect(isHeicFile({ name: 'photo.jpg', type: 'image/jpeg' })).toBe(false)
+    const heic = new File([new Uint8Array([0, 1, 2])], 'IMG_1024.HEIC', { type: '' })
+    const res = await preparePhoto(heic, { allowedTypes: ['image/jpeg', 'image/png', 'image/webp'] })
+    expect(res.problem).toBe('heic_unsupported')
   })
 })
 

@@ -1,6 +1,6 @@
 import { site } from '#/config/site'
 import { sniffImageType } from './media'
-import { getModerationProvider } from './moderation'
+import { getModerationProvider, imageRejection } from './moderation'
 import { outputExpiresAt } from './retention'
 import type { GenerationRow } from './types'
 import { ApiError, nowIso, randomToken } from './util'
@@ -88,7 +88,7 @@ export async function readSharePoster(env: Env, request: Request) {
   })
   if (!verdict.allowed) {
     console.warn('share poster rejected by moderation', verdict.reason)
-    throw new ApiError(422, 'share_rejected')
+    throw imageRejection(verdict.reason, 'share_rejected')
   }
   return bytes
 }

@@ -169,7 +169,7 @@ const USER_TEMPLATES: { [K in UserTemplate]: Record<Locale, Render<K>> } = {
       heading: 'Your sign-in code',
       code: p.code,
       paragraphs: [
-        `Enter this code on the sign-in page to continue. It expires in ${p.minutes} minutes and can only be used once.`,
+        `Enter this code in the sign-in dialog to continue. It expires in ${p.minutes} minutes and can only be used once.`,
         'If you didn’t ask for it, you can ignore this email. Never share this code with anyone.',
       ],
     }),
@@ -177,7 +177,7 @@ const USER_TEMPLATES: { [K in UserTemplate]: Record<Locale, Render<K>> } = {
       subject: `${p.code} 是你的 ${brand} 登录验证码`,
       heading: '你的登录验证码',
       code: p.code,
-      paragraphs: [`在登录页输入这个验证码即可登录，${p.minutes} 分钟内有效，只能使用一次。`, '如果不是你本人操作，忽略这封邮件即可。不要把验证码告诉任何人。'],
+      paragraphs: [`在登录弹窗中输入这个验证码即可登录，${p.minutes} 分钟内有效，只能使用一次。`, '如果不是你本人操作，忽略这封邮件即可。不要把验证码告诉任何人。'],
     }),
   },
   generation_succeeded: {

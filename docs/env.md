@@ -27,13 +27,19 @@
 | `STRIPE_ENVIRONMENT` | `test`、`live` | 用 Stripe 时 | webhook 里的 `livemode` 和它不一致时拒收；上线检查核对 `STRIPE_SECRET_KEY` 的前缀（`sk_test_` / `sk_live_`） |
 | `STRIPE_PRODUCTS` | JSON，值是 Price ID，如 `{"starter":"price_xxx"}` | 用 Stripe 时 | 积分包用一次性价格，订阅套餐用 recurring 价格。`scripts/stripe-setup.mjs` 可以生成 |
 | `VIDEO_PROVIDER` | `fal`、`yir`、`nanoapi`、`haomao`、`mock` | 是 | 模型和单价在 `site.video` 里配置，yir 的配置在 `site.video.yir`，NanoAPI 的在 `site.video.nanoapi`，haomaotoken 的在 `site.video.haomao` |
-| `MODERATION_PROVIDER` | `openai`、`none`、`mock` | 是 | 上传图片的审核方式。`none` 不审核，检查时给出警告 |
+| `MODERATION_PROVIDER` | `clef`、`openai`、`none`、`mock` | 是 | 主配置和预发默认用 `clef` 审核上传、手机中转、分享封面。`none` 不审核，检查时给出警告。本地 Vite 关闭远程 AI 绑定，使用 `mock` |
 | `OUTPUT_MODERATION` | `frames`、`off`、`mock` | 否（缺省按 `off`） | 成片输出审核：成片存进 R2 后、标记 `succeeded` 前，用 Cloudflare Media Transformations 抽 3 帧（1 秒、中点、80% 处，不足 3 秒只取中点；长边缩到 768）逐帧交给 `MODERATION_PROVIDER`，任一帧不通过就删掉成片、判失败并退积分（`error_code = output_moderation_rejected`）；审核服务不可用时抛错交给队列重试。`off` 不审核，`MODERATION_PROVIDER` 不是 `none` 时检查给出警告；`MODERATION_PROVIDER=none` 时 `frames` 也不审核（日志警告）。`mock` 只在非 production 可用，按生成请求的 `mockOutcome: 'output_reject'` 判拒（本地 dev 和 e2e 用）。**`frames` 需要绑定**：在 `wrangler.jsonc`（预发还有 `wrangler.staging.jsonc`）加 `"media": { "binding": "MEDIA_TRANSFORM" }`（绑定名不能用 `MEDIA`，已被 R2 占用）。模板默认不声明：Media 绑定在本地 dev 只有 remote 模式，每次启动都会连 Cloudflare（要登录、可能计费），没有凭据的 CI 起不来。`frames` 但没绑定时检查报错。输入限制：成片小于 100 MB、不超过 10 分钟，见 [官方文档](https://developers.cloudflare.com/stream/transform-videos/bindings/) |
 | `GOOGLE_CLIENT_ID` | OAuth Client ID | 是 | 站点只有 Google 登录，留空就没人能登录 |
 | `UMAMI_ORIGIN` | 不带路径的 https 地址，如 `https://umami.example.com` | 否 | Umami 实例地址，留空则不代理。只在 Worker 端使用（`/s/script.js`、`/s/api/send` 同域代理），不进前端，页面源码里看不到实例域名；格式不对时检查给出警告。实例要带 GeoLite2 数据库（Vercel 上部署时设 `BUILD_GEO=1` 再重新部署）：代理把访客 IP 放进 `payload.ip`，Umami 据此查国家，没有数据库会返回 500。只有 `APP_ENV=production` 才转发上报和取脚本（其它环境 `/s/script.js` 返回空 JS），`/admin` 页面不转发 |
 | `TURNSTILE_SITE_KEY` | 站点密钥 | 否 | 留空则留言和举报表单不做人机校验，检查时给出警告 |
-| `ADMIN_EMAILS` | 逗号分隔的邮箱 | 是 | 这些邮箱登录时自动成为管理员，同时接收举报、留言提醒和系统告警。从列表里删掉不会撤销管理员角色 |
+| `ADMIN_EMAILS` | 逗号分隔的邮箱 | 是 | 本地开发沿用站点配置，自动化测试使用示例邮箱。这些邮箱登录时自动成为管理员，同时接收举报、留言提醒和系统告警。从列表里删掉不会撤销管理员角色 |
 | `EMAIL_FROM` | 发件地址 | 否 | 域名要先在 Cloudflare Email Service 完成 Onboard（配了 `RESEND_API_KEY` 时改为在 Resend 验证）。留空则不发信，后台“邮件”页记为 skipped |
+
+## Cloudflare 图片审核
+
+`clef` 使用 [Workers AI Clef-flash](https://developers.cloudflare.com/workers-ai/models/clef-flash/)。已有站点合并模板时，需在 Wrangler 顶层配置 `"ai": { "binding": "AI" }` 和 `"images": { "binding": "IMAGES" }`，并设 `MODERATION_PROVIDER=clef`。无需 OpenAI 密钥。模型调用和[缩图](https://developers.cloudflare.com/images/pricing/)按 Cloudflare 账户计费。部署检查和后台探测只核对绑定，不发图片。
+
+普通上传、扫码中转和分享封面写入 R2 前分别审核。扫码后从桌面重新提交会再次检查。仅支持静态 JPEG、PNG、WebP。超过 3.8 MiB 或 1600 万像素时，仅把审核副本缩至最长边 1024 像素。儿童安全、裸露或色情、血腥暴力或自残任一分数分别达到 0.50、0.70、0.75 即拒绝，返回 422。服务不可用或缺少有效分数返回 503。生成结果审核由 `OUTPUT_MODERATION` 独立控制，默认关闭。
 
 ## Secret
 

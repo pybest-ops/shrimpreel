@@ -10,33 +10,70 @@ const MAX_SIDE = 2048
 const SKIP_BELOW_BYTES = 1_500_000
 const QUALITY = 0.9
 
-export type PhotoProblem = 'photo_too_small' | 'photo_bad_ratio'
+export type PhotoProblem = 'photo_too_small' | 'photo_bad_ratio' | 'heic_unsupported'
 
-// 纯计算；上传接口（src/server/media.ts 的 imageProblem）用同一套阈值
-export function photoProblem(width: number, height: number): PhotoProblem | null {
+export interface PhotoConstraints {
+  minSide: number
+  maxRatio: number
+}
+
+export interface PreparePhotoOptions {
+  constraints?: PhotoConstraints | null
+  /** 服务端允许的 MIME 列表；文件不在此列表内（例如 iPhone HEIC/HEIF）时强制转码为 JPEG */
+  allowedTypes?: readonly string[]
+}
+
+export function isHeicFile(file: Pick<File, 'type' | 'name'>): boolean {
+  const type = (file.type || '').toLowerCase()
+  if (type === 'image/heic' || type === 'image/heif' || type === 'image/heic-sequence' || type === 'image/heif-sequence') {
+    return true
+  }
+  return /\.(heic|heif)$/i.test(file.name || '')
+}
+
+// 纯计算；默认使用 site.upload 阈值，工具站调用时传入 site.tool.input.imageConstraints 与 readToolFile 对齐
+export function photoProblem(
+  width: number,
+  height: number,
+  constraints: PhotoConstraints = { minSide: site.upload.minSide, maxRatio: site.upload.maxRatio },
+): Exclude<PhotoProblem, 'heic_unsupported'> | null {
   const short = Math.min(width, height)
-  if (short < site.upload.minSide) return 'photo_too_small'
-  if (Math.max(width, height) / Math.max(1, short) > site.upload.maxRatio) return 'photo_bad_ratio'
+  if (short < constraints.minSide) return 'photo_too_small'
+  if (Math.max(width, height) / Math.max(1, short) > constraints.maxRatio) return 'photo_bad_ratio'
   return null
 }
 
-// 检查 + 需要时缩小。有 problem 时别上传，把它当错误码显示
-export async function preparePhoto(file: File): Promise<{ file: File; problem: PhotoProblem | null }> {
-  if (!file.type.startsWith('image/') || typeof createImageBitmap !== 'function') return { file, problem: null }
+// 检查 + 需要时缩小/转码。有 problem 时别上传，把它当错误码显示
+export async function preparePhoto(
+  file: File,
+  options?: PreparePhotoOptions,
+): Promise<{ file: File; problem: PhotoProblem | null }> {
+  const heic = isHeicFile(file)
+  const isImage = file.type.startsWith('image/') || heic
+  if (!isImage) return { file, problem: null }
+  if (typeof createImageBitmap !== 'function') {
+    return { file, problem: heic ? 'heic_unsupported' : null }
+  }
+  const constraints = options?.constraints ?? { minSide: site.upload.minSide, maxRatio: site.upload.maxRatio }
+  const needsTranscode = heic || Boolean(options?.allowedTypes && !options.allowedTypes.includes(file.type))
   let bitmap: ImageBitmap | null = null
   try {
     // from-image：按 EXIF 方向摆正（手机竖拍的照片不会变横）
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
-    const problem = photoProblem(bitmap.width, bitmap.height)
+    const problem = photoProblem(bitmap.width, bitmap.height, constraints)
     if (problem) return { file, problem }
-    if (file.size <= SKIP_BELOW_BYTES && Math.max(bitmap.width, bitmap.height) <= MAX_SIDE) return { file, problem: null }
+    if (!needsTranscode && file.size <= SKIP_BELOW_BYTES && Math.max(bitmap.width, bitmap.height) <= MAX_SIDE) {
+      return { file, problem: null }
+    }
     const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
     const blob = await drawToJpeg(bitmap, Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)))
-    if (!blob || blob.size >= file.size) return { file, problem: null }
+    if (!blob) return { file, problem: heic ? 'heic_unsupported' : null }
+    // 非转码场景（纯压缩）如果重编码后反而更大则保留原图；HEIC 等必须转成兼容 JPEG，不能因体积略大而退回原文件
+    if (!needsTranscode && blob.size >= file.size) return { file, problem: null }
     const name = `${file.name.replace(/\.[^.]+$/, '') || 'photo'}.jpg`
     return { file: new File([blob], name, { type: 'image/jpeg', lastModified: file.lastModified }), problem: null }
   } catch {
-    return { file, problem: null }
+    return { file, problem: heic ? 'heic_unsupported' : null }
   } finally {
     bitmap?.close()
   }

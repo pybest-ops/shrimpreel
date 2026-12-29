@@ -103,10 +103,12 @@ test('新用户：登录 → 购买 → 生成 → 个人中心看到视频与�
 })
 
 test('中文站：购买流程全程保持 /zh 前缀', async ({ page }) => {
-  await page.goto('/zh/sign-in')
+  await page.goto('/zh/dashboard')
+  await page.getByTestId('dashboard-sign-in').click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
   await page.getByTestId('dev-email').fill(uniqueEmail('zh'))
   await page.getByTestId('dev-login').click()
+  await expect(page.getByTestId('dashboard-credits')).toBeVisible()
   await expect(page).toHaveURL(/\/zh\/dashboard$/)
 
   await page.goto('/zh/pricing')

@@ -36,7 +36,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   // Windows 下 vite 默认只监听 [::1]，显式绑定 IPv4
   webServer: {
-    command: `npx vite dev --port ${PORT} --strictPort --host 127.0.0.1`,
+    command: `npx vite dev --mode e2e --port ${PORT} --strictPort --host 127.0.0.1`,
     url: `${BASE_URL}/api/health`,
     reuseExistingServer: true,
     timeout: 120_000,

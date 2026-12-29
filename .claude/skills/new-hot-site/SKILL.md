@@ -84,7 +84,7 @@ node scripts/new-site.mjs --keyword "<关键词>" --domain <域名> --keywords "
 
 ### 6. wrangler vars 先不动
 
-`wrangler.jsonc` 的 `vars` 现在是本地开发值：`SITE_URL` 是 localhost（下单回跳、媒体签名链接都用它），`ADMIN_EMAILS` 的 `admin@example.com` 被 e2e 用作管理员。脚手架已经改好资源名和 `EMAIL_FROM`，其余 vars 等上线时按 README“上新词流程”第 5 步一次性改成生产值。到时 `npm run doctor` 会拦下 localhost、占位邮箱和 mock 服务商，不需要再写 TODO。
+`wrangler.jsonc` 的 `vars` 现在是本地开发值：`SITE_URL` 是 localhost（下单回跳、媒体签名链接都用它），`ADMIN_EMAILS` 沿用模板配置，e2e 独立使用 `admin@example.com`。上传图片审核保留 `MODERATION_PROVIDER=clef` 和 `AI`、`IMAGES` 绑定。脚手架已经改好资源名和 `EMAIL_FROM`，其余 vars 等上线时按 README“上新词流程”第 5 步一次性改成生产值。到时 `npm run doctor` 会拦下 localhost、占位邮箱和 mock 服务商，不需要再写 TODO。
 
 用户给了管理员邮箱、Google Client ID、Turnstile site key 等上线才用的值时，记在简介里，最终汇报列出来。
 

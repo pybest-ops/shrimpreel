@@ -53,7 +53,7 @@ https://github.com/user-attachments/assets/895aab94-d0c9-474e-8d90-61a6c551e536
   - 订单与生成：订单与部分/全额退款回收、生成任务队列（含死信队列）与失败退积分
   - 增长与运营：来源归因（UTM 与广告点击 ID，首次和最近触达；ChatGPT 等 AI 助手单独归类，后台可按来源看落地页）、访问 → 注册 → 下单 → 支付 → 生成漏斗、GA4 事件（带同意横幅）、成片公开分享页（用户自己开启，带链接预览图）
     - 先体验后登录：生成器把选好的照片、风格和时长存在浏览器里（IndexedDB，24 小时），登录、付款回来后还在；未登录时提示“照片会保留”和够当前时长的最便宜积分包价格。提交生成或退出登录时清除草稿
-    - 手机扫码传图：桌面端生成器显示二维码，手机打开 `/phone-upload`（token 只在 URL fragment 里）选图，桌面几秒内收到。照片经 R2 的 `handoff/` 中转（链接 10 分钟有效、一码一张、cron 一小时后清理），桌面照常上传时再审核
+    - 手机扫码传图：桌面端生成器显示二维码，手机打开 `/phone-upload`（token 只在 URL fragment 里）选图，桌面几秒内收到。照片经 R2 的 `handoff/` 中转（链接 10 分钟有效、一码一张、cron 一小时后清理），照片中转前审核一次，桌面正式上传时再独立审核
   - 站内反馈：公开页面的反馈浮窗（`FeedbackWidget`，桌面右下角显示 Feedback，移动端保留本地语言文案）选类型（建议、Bug、好评、其他）写一段话提交，邮箱选填；`POST /api/feedback` 按 IP 限流、配了 Turnstile 时要过人机校验，复用 `contact_messages` 表、后台“留言”页和管理员提醒（topic 为 `feedback_<类型>`，所在页面追加在正文末尾），不需要新迁移。
   - 管理后台：概览（含服务商成本与毛利）、用户、订单、生成、举报下架、留言与反馈、支付事件、邮件、审计、经营报表与订单 CSV、兑换码、邀请排行、运营设置与测试连接
     - 开发计划（`/admin/roadmap`）：仅管理员可读，清单在 `src/content/development-plan.ts` 维护并随部署更新。未完成按高、中、低优先级排序，同级沿用排期。已完成默认折叠并按日期倒序。派生新站时可替换或清空模板条目。
@@ -79,10 +79,10 @@ npm run dev -- --host 127.0.0.1      # http://127.0.0.1:3000
 
 - npm 用 11.19 及以上，版本更低时 `package.json` 里的 `devEngines` 会给出警告。用旧版 npm 跑 `npm install` 会把 `package-lock.json` 改写成 CI 上 `npm ci` 不认的结构（报 `Missing: @emnapi/core@… from lock file`）。
 - 本地默认 `PAYMENT_PROVIDER=mock`、`VIDEO_PROVIDER=mock`：点购买会进入模拟收银台，生成会复制模板视频作为结果，不花钱。
-- 登录页在非 production 环境有“开发登录”（`POST /api/auth/dev-login`），production 返回 404。开发登录、mock 支付和 `/api/dev/*` 只接受本机直连：经过隧道或代理的请求（带 `cf-connecting-ip`、`X-Forwarded-For` 等头）一律返回 404。局域网里的人能伪造这些条件，所以不要用 `--host 0.0.0.0` 启动，也不要把 dev server 直接暴露到公网；联调 webhook 用 `scripts/webhook-proxy.mjs`（见下文）。
+- 登录弹窗在非 production 环境有“开发登录”（`POST /api/auth/dev-login`），production 返回 404。开发登录、mock 支付和 `/api/dev/*` 只接受本机直连：经过隧道或代理的请求（带 `cf-connecting-ip`、`X-Forwarded-For` 等头）一律返回 404。局域网里的人能伪造这些条件，所以不要用 `--host 0.0.0.0` 启动，也不要把 dev server 直接暴露到公网；联调 webhook 用 `scripts/webhook-proxy.mjs`（见下文）。
 - 本地默认 `MODERATION_PROVIDER=mock`：上传表单带 `mockOutcome=reject` 时模拟审核不通过。`TURNSTILE_SITE_KEY` 留空表示不启用人机验证。
 - `POST /api/dev/sweep {"days": 8}`（仅本机）：模拟 N 天后的清理，只处理当前登录用户的媒体，用来验证保留期。
-- `ADMIN_EMAILS` 里的邮箱登录后可进 `/admin`，本地默认是 `admin@example.com`。这些邮箱是在登录时被设为管理员的，之后从列表里删掉不会撤销角色，要同时在 `/admin/users` 的用户详情页点“取消管理员”。
+- `ADMIN_EMAILS` 里的邮箱登录后可进 `/admin`，本地开发沿用站点配置，自动化测试使用 `admin@example.com`。这些邮箱是在登录时被设为管理员的，之后从列表里删掉不会撤销角色，要同时在 `/admin/users` 的用户详情页点“取消管理员”。
 - 本地发信只是模拟，不会真的发出，结果以发件箱为准：`GET /api/dev/emails?to=<邮箱>&ref=<订单号/举报编号>`（仅本机）。`POST /api/dev/takedown-reminders {"takedownId": "tdr_…", "hours": 37}` 模拟 N 小时后对某条举报跑一次超时提醒。
 - Windows：用 `--host 127.0.0.1` 启动，否则 Playwright 等工具连 `localhost` 可能解析到 IPv6 连不上。`npm install` 前先停掉 dev server，否则 `.wrangler` / miniflare 文件被占用会报 `EBUSY`。
 - `src/server.ts` 里的 `drainUnreadBody` 只在 dev 生效：当前 miniflare 5 beta 在 Worker 不读完请求体就返回时，会让同一连接上的下一个请求 500 `fetch failed`。升级 `@cloudflare/vite-plugin` 后可以去掉它，再用 `npm run test:e2e` 验证 CSRF 用例。
@@ -128,7 +128,7 @@ npm run dev -- --host 127.0.0.1      # http://127.0.0.1:3000
    - 补齐或修改 `tool.modes`（每个模式的名称与简介）、`tool.samples`（每个对比样例的标题、说明与多轨名称 `tracks`）。
    - 重写 `hero`、`madeWith`、`howTo`、`whatIs`、`specs`、`features`、`ideas`（Use Cases）、`faq` 和工具落地页（`articles.howTo`），确保首页正文自然覆盖 `site.seo.secondaryKeywords`。`problem`、`withWithout`、`specs` 设为 `null` 即不渲染。
    - 每个子站按实际用途撰写指南，避免只替换关键词批量发布相似内容。参阅 [Google 的大规模内容滥用政策](https://developers.google.com/search/docs/essentials/spam-policies#scaled-content)。
-   - **工具与菜单**　一级入口带图标。桌面端悬停展开下拉菜单，触屏点按展开，键盘用回车或空格切换，Esc 收起。菜单只区分工具类别，具体用量在工具目录与工作台显示。`/tools` 按实际计费规则列出工具。所有档位都不扣积分的工具也会进入 `/free-tools`，登录要求沿用原流程。赠送积分不影响分类。图片和音频在 `site.tool.modes`、视频在 `site.styles` 设置可选的 `slug`，即可生成双语一级工具页。未设置时，菜单会打开首页并预选该工具。进入独立页或明确选中免费工具时，只恢复对应工具的草稿。
+   - **工具与菜单**　桌面和手机页头的每个一级菜单和子菜单项都必须在文字前显示图标。桌面端悬停展开下拉菜单，触屏点按展开，键盘用回车或空格切换，Esc 收起。菜单只区分工具类别，具体用量在工具目录与工作台显示。`/tools` 按实际计费规则列出工具。所有档位都不扣积分的工具也会进入 `/free-tools`，登录要求沿用原流程。赠送积分不影响分类。图片和音频在 `site.tool.modes`、视频在 `site.styles` 设置可选的 `slug`，即可生成双语一级工具页。未设置时，菜单会打开首页并预选该工具。进入独立页或明确选中免费工具时，只恢复对应工具的草稿。
    - **移动端导航**　手机顶栏只显示头像，点开头像可查看完整积分和我的文件。语言切换位于主菜单最下方，纯英文页面不显示。桌面顶栏保留语言按钮。启用场景或对比栏目后，1024 至 1119 像素宽的顶栏也把余额收进头像菜单。
    - **场景与竞品对比**　在 `site.articles` 选填 `section: 'use-cases'` 或 `section: 'compare'`，再填 `modeId` 或 `style`。在 `src/content/guides.ts` 维护英文正文，`navTitle` 可缩短菜单标题。两个栏目按需生成英文目录和详情页。空栏目自动隐藏。页脚的价格入口归入产品列，指南单独成列。
    - **指南与工作台**　在 `site.articles` 登记文章标识、网址和日期。列表介绍和普通文章（如 `articles.trend`）只在 `src/content/guides.ts` 写英文。旧的 `/<slug>`、`/zh/<slug>` 文章地址会永久跳转到 `/guides/<slug>`。工具落地页保留一级路径，在 `en.ts`、`zh.ts` 使用相同的文章标识。`intro` 在标题后直接回答问题。正文用 `links` 引用文章标识，四节起自动生成目录。图片和音频配置 `landing: true` 与 `modeId`，视频配置 `landing: true` 与 `style`。正文已有步骤时设 `showSteps: false`。普通文章和工具落地页首尾使用相同的试用主按钮，点击后进入同语言首页的 `#create`。图片和音频用 `?mode=<id>` 预选模式，视频用 `?style=<id>` 预选风格，选中免费工具时只恢复该工具的草稿，其余情况优先恢复已有草稿。见[子站配置与验收](docs/SEO_AUDIT.md)。
@@ -144,7 +144,7 @@ npm run dev -- --host 127.0.0.1      # http://127.0.0.1:3000
 
 6. **接入真实 AI 推理服务（`src/tool/provider.ts`）**：
    - 本地开发默认 `VIDEO_PROVIDER=mock`，按 `site.tool.outputKind` 自动产出对应格式的模拟结果，先不花钱把全站交互和支付跑通。
-   - 接真实模型时，在站点层的 `src/tool/provider.ts` 实现 `createToolProvider(env)`（支持对接 Replicate、fal.ai 图片/音频模型或自建 GPU 容器，完成后返回单/多文件 `outputs[]`），在 `wrangler.jsonc` 把 `VIDEO_PROVIDER` 设为 `"tool"`（音频/图片站按需设 `MODERATION_PROVIDER="none"` 或 `"openai"`）。
+   - 接真实模型时，在站点层的 `src/tool/provider.ts` 实现 `createToolProvider(env)`（支持对接 Replicate、fal.ai 图片/音频模型或自建 GPU 容器，完成后返回单/多文件 `outputs[]`），在 `wrangler.jsonc` 把 `VIDEO_PROVIDER` 设为 `"tool"`，保留默认的 `MODERATION_PROVIDER="clef"`。
    - 视频站也可以直接选用内置的 `fal`、`yir`、`nanoapi` 或 `haomao`。
    - 所需密钥（如 `REPLICATE_API_TOKEN`、`TOOL_API_KEY`、`FAL_KEY` 等）写入本地 `.dev.vars`，生产用 `wrangler secret put` 或 `scripts/sync-secrets.mjs` 写入。
 
@@ -244,7 +244,7 @@ npx wrangler r2 object put <name>-media/templates/<file>.m4a --file seed/templat
 
 - `APP_ENV=staging`：和 production 一样禁用 mock 与开发登录，Cookie 加 Secure；但 `robots.txt` 禁止抓取。canonical 仍指向 `site.domain`。
 - 资源名都带 `-staging`，与正式站隔离。`tests/unit/staging.test.ts` 会检查它和 `wrangler.jsonc` 的绑定、vars 键是否一致。new-site 会删除这个文件。
-- 不发交易邮件（`EMAIL_FROM` 为空），默认不做图片审核（`MODERATION_PROVIDER=none`）。
+- 不发交易邮件（`EMAIL_FROM` 为空），默认通过 Cloudflare 审核图片（`MODERATION_PROVIDER=clef`）。
 
 ```bash
 npx wrangler d1 create video-template-staging                # database_id 写进 wrangler.staging.jsonc
@@ -366,11 +366,12 @@ SMOKE_BASE_URL=https://video-template-staging.<子域名>.workers.dev SMOKE_EXPE
   - 密钥失效（401）、余额不足（402）、账户受限（403）时任务失败并退积分，同时立即触发“视频服务商账户”告警。haomaotoken 没有余额查询接口，余额告警不覆盖它，后台“测试连接”只确认配了 Key。
   - 未验证：模板只交付接入代码，调用方式照搬兄弟项目里跑通的 Seedance 调用（单元测试按它构造响应），没有在模板里用真实 key 跑过一单；`costCentsPerSecond: 10` 是估算，上线前按实际账单改。
 - **安全**：非 GET 的 `/api/*`（webhook、CSP 报告和前端错误上报除外）要求 `Origin` 与站点同源；上传按文件头校验真实类型；上传和生成按用户限流；封禁用户会立即使会话失效；管理操作写入 `admin_audit`。
-  - 登录后的 `redirect`（登录页和 Google 回调）只接受站内路径：`src/lib/redirect.ts` 拒绝反斜杠、控制字符，以及规范化后以 `//` 开头的地址，所以 `/sign-in?redirect=/\evil.com` 这类链接会落到个人中心。
+  - 导航、生成器、购买、个人中心和后台共用登录弹窗。邮箱验证码登录留在原页，Google 授权后返回原页，失败时弹窗显示原因。
+  - Google 登录的 `redirect` 只接受站内路径。`src/lib/redirect.ts` 拒绝反斜杠、控制字符和规范化后以 `//` 开头的地址。
   - 5xx 错误只对管理员返回 `message`；其他人只拿到错误码，详情以 `[api] <method> <path> <code>: <message>` 写入 Workers Logs。
   - Google 登录：授权码流程带 PKCE（S256）和 nonce；未登录首屏请求 `/api/me` 时会直接随会话返回 `oneTapNonce` 并写入 cookie（`/api/auth/google/nonce` 保留作退出登录后等场景的回退），提交时两者必须一致。
-  - 邮箱验证码登录（没有 Google 账号的用户用）：登录页 Google 按钮下方填邮箱，`POST /api/auth/email/start` 发 6 位验证码（10 分钟有效），`POST /api/auth/email/verify` 校验后登录。库里只存以 `SESSION_SECRET` 为密钥的 HMAC（迁移 0017 `email_login_codes`）；同一邮箱 60 秒冷却、每小时最多 5 次，按 IP 限流，配了 Turnstile 时发码要过人机校验；输错 5 次作废，校验通过后按哈希删除，一个码只能用一次。不管邮箱有没有注册都返回同样的结果。验证码邮件直接发出、不进发件箱（不在库里留明文）；生产环境要配好发信才开（`/api/me` 的 `config.emailSignIn`），不需要新的环境变量。账号按邮箱合并：同一邮箱用 Google 或验证码登录是同一个账号。生成器主按钮先检查照片和授权勾选（缺哪个就在页面顶部弹提示），再弹出登录框，登录框和登录页共用同一个面板；用验证码登录不离开页面，点 Google 跳转前已选照片已随草稿存进 IndexedDB（24 小时有效，存入前先缩到最长边 2048px 的 JPEG），回来后恢复并立即删除，退出登录时也删除。本地开发时验证码随接口返回 `devCode` 并自动填上。 导航栏的「登录」也打开这个弹窗，不再跳到 `/sign-in`：打开时记下当前地址（路径、查询串和锚点），邮箱验证码登录后留在当前页，Google 登录回来落回同一页；`/sign-in` 页保留给直接访问和 OAuth 出错时使用。
-  - 账号以 Google 的 `sub` 为准：同一邮箱换了 Google 账号（`sub` 不同）会被拒绝登录，登录页提示联系客服（`account_conflict`）；dev 登录建的账号（没有 `sub`）在第一次 Google 登录时绑定。
+  - 邮箱验证码登录（没有 Google 账号的用户用）：登录弹窗 Google 按钮下方填邮箱，`POST /api/auth/email/start` 发 6 位验证码（10 分钟有效），`POST /api/auth/email/verify` 校验后登录。库里只存以 `SESSION_SECRET` 为密钥的 HMAC（迁移 0017 `email_login_codes`）；同一邮箱 60 秒冷却、每小时最多 5 次，按 IP 限流，配了 Turnstile 时发码要过人机校验；输错 5 次作废，校验通过后按哈希删除，一个码只能用一次。不管邮箱有没有注册都返回同样的结果。验证码邮件直接发出、不进发件箱（不在库里留明文）；生产环境要配好发信才开（`/api/me` 的 `config.emailSignIn`），不需要新的环境变量。账号按邮箱合并：同一邮箱用 Google 或验证码登录是同一个账号。生成器主按钮先检查照片和授权勾选（缺哪个就在页面顶部弹提示），再打开全局登录弹窗。用验证码登录不离开页面，点 Google 跳转前已选照片已随草稿存进 IndexedDB（24 小时有效，存入前先缩到最长边 2048px 的 JPEG），回来后恢复并立即删除，退出登录时也删除。本地开发时验证码随接口返回 `devCode` 并自动填上。弹窗会记下当前路径、查询参数和锚点，供 Google 授权后返回原页。
+  - 账号以 Google 的 `sub` 为准：同一邮箱换了 Google 账号（`sub` 不同）会被拒绝登录，登录弹窗提示联系客服（`account_conflict`）；dev 登录建的账号（没有 `sub`）在第一次 Google 登录时绑定。
   - 注销账号只保留邮箱的加盐哈希（`deleted_accounts` 表，盐是 `SESSION_SECRET`），同一邮箱重新注册时不发注册赠送、不绑定邀请人。更换 `SESSION_SECRET` 后旧记录对不上。
   - 上传请求必须带 `Content-Length`（否则 411），超过上限直接 413，不读请求体。服务商成片超过 100 MB 判失败并退积分；带长度时流式写入 R2，没带长度时边读边计数，超过 48 MB 即停止。
   - 浏览器整页翻译（Chrome / Google 翻译把文字换成 <font>）后，React 再更新页面会抛 NotFoundError（insertBefore / removeChild），整页变错误页：水合前装 `src/lib/translate-guard.ts`（React issue #11538 的补丁，参照节点被挪走时插到它现在所在的那层前面），翻译照常可用
@@ -410,6 +411,7 @@ SMOKE_BASE_URL=https://video-template-staging.<子域名>.workers.dev SMOKE_EXPE
   - 驳回：必须填写原因。
   - 两种处理都写入 `admin_audit`。新举报、截止前 12 小时和超时时会给 `ADMIN_EMAILS` 发邮件（见“交易邮件”），但仍需要有人每天看队列。
 - **上传审核**：用 `MODERATION_PROVIDER` 选择。审核在写 R2 之前完成，不通过的图片不落盘，也不扣积分。
+  - `clef`（主配置和预发默认）：Cloudflare Workers AI 的 Clef-flash 检查直接上传、手机扫码中转和分享封面中的裸露、色情、儿童安全风险和血腥暴力。需 `AI`、`IMAGES` 绑定，大图只缩小审核副本。仅支持静态 JPEG、PNG 和 WebP。服务异常或分数不完整时返回 503。生成结果审核默认关闭。
   - `openai`：调用 OpenAI `omni-moderation-latest`（免费），需要 `OPENAI_API_KEY`。拦截 sexual、violence/graphic、self-harm 类别。接口失败时拒绝上传，返回 503。
   - `none`：不审核。
   - `mock`：仅限非 production。
@@ -514,7 +516,7 @@ e2e 覆盖（81 个用例）：
 - 支付争议：争议开启时回收订单积分且只回收一次（重放和同一争议的新事件都是 duplicate），胜诉补回一次；败诉时订单记为全额退款，后台订单详情显示争议。
 - 支付事件与退款：并发和重放支付事件、部分消费后退款、两次部分退款、管理员退款时补登后迟到的同号 webhook 不重复扣；退款先于付款到达时重试后照常回收；少付或套餐不符不入账并告警、退款后结案，折扣码和换币种照常入账，孤儿事件告警、其他站点的事件忽略；webhook 丢失时成功页和 Cron 都能查单补救（指数退避、5 个并发查单只入账一次、迟到的 webhook 不重复入账、别人的订单返回 404、少付的付款不再自动重查），后台查单能直接入账或提示人工核对。
 - 订单与用户数据：账单和订单详情显示实付与部分退款，他人订单接口返回 404、页面显示找不到；后台搜索订单、退款金额无效时拦下可重试、部分退款与补单后时间线完整；用户按付费、封禁筛选和按积分排序，非法排序值不进 SQL；积分流水超过一页时加载更多不重不漏。
-- 安全与权限：CSRF、伪造上传和越权、后台权限、后台概览的配置检查不回传密钥值、积分调整和封禁、dev 登录与 mock 支付只接受本机直连；登录后的站外 `redirect` 回退到个人中心，登录页遇到未知错误码（如 `__proto__`）显示通用提示；支付结果页带的邮箱参数在渲染前就被 302 去掉。
+- 安全与权限：CSRF、伪造上传和越权、后台权限、后台概览的配置检查不回传密钥值、积分调整和封禁、dev 登录与 mock 支付只接受本机直连；登录后的站外 `redirect` 回退到个人中心，登录弹窗遇到未知错误码（如 `__proto__`）显示通用提示；支付结果页带的邮箱参数在渲染前就被 302 去掉。
 - 安全响应头：内联脚本都带本次请求的 nonce；公开页、登录后生成和后台浏览器内零 CSP 违规；注入不带 nonce 的脚本会被报告；报告接口不受同源校验影响。
 - 前端错误上报：全局异常和未处理的拒绝各报一次、页面地址不带 query，重复错误不重报，每页最多 5 条；渲染出错时错误页显示的编号与上报一致，接口恢复后点重试回到正常页面。
 - 归因与报表：UTM 归因跨会话保持、报表和 CSV。

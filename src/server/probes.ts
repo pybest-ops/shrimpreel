@@ -193,6 +193,7 @@ async function probeModeration(env: Env): Promise<Outcome> {
   if (env.MODERATION_PROVIDER === 'none') return { status: 'skipped', message: 'MODERATION_PROVIDER=none，上传的照片不审核' }
   if (env.MODERATION_PROVIDER !== 'openai') {
     getModerationProvider(env)
+    if (env.MODERATION_PROVIDER === 'clef') return ok('Cloudflare Clef 绑定已配置，未发送图片或调用模型')
     return ok('mock 审核，不调用外部接口')
   }
   const key = cleanSecret(env.OPENAI_API_KEY)

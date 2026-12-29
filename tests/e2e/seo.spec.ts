@@ -41,6 +41,8 @@ test('工具菜单和页脚按计费与栏目内容展示，手机端可进入�
     await expect(footer.locator(`a[href="${path}"]`)).toHaveCount(count ? 1 : 0)
     expect((await request.get(path)).status()).toBe(count ? 200 : 404)
   }
+  // 即使只有一个工具，也要检查一级入口、各级链接和折叠的手机语言菜单。
+  await expect(header.locator('.site-menu a:not(:has(> svg:first-child)), .site-menu button:not(:has(> svg + svg))')).toHaveCount(0)
   if (TOOLS.length > 1) {
     const button = header.getByRole('button', { name: en.catalog.tools, exact: true })
     // 鼠标通过按钮和面板之间的留白时，面板应持续可用。
@@ -48,7 +50,6 @@ test('工具菜单和页脚按计费与栏目内容展示，手机端可进入�
     await button.hover()
     await expect(panel).toBeVisible()
     await expect(panel.locator('.tool-cost')).toHaveCount(0)
-    await expect(header.locator('.site-menu > a:not(:has(svg)), .site-menu button:not(:has(svg + svg))')).toHaveCount(0)
     await testInfo.attach('desktop-tools', { body: await page.screenshot(), contentType: 'image/png' })
     const box = (await button.boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height + 8)
@@ -109,6 +110,7 @@ test('移动端大额积分收进头像菜单，语言切换排在主菜单末�
   await avatar.click()
   await expect(header.getByText(en.generator.balance(balance))).toBeVisible()
   await expect(header.getByRole('link', { name: en.nav.dashboard })).toBeVisible()
+  await expect(header.locator('.card a:not(:has(> svg:first-child))')).toHaveCount(0)
   await testInfo.attach('mobile-account', { body: await page.screenshot(), contentType: 'image/png' })
   await menu.click()
   await expect(languages).toBeVisible()

@@ -39,7 +39,14 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
 }
 
 export function errorCode(error: unknown) {
-  if (error instanceof ApiRequestError) return error.code
+  if (error instanceof ApiRequestError) {
+    // 同一类审核原因在上传和分享时对应不同的操作提示，未知原因沿用通用文案。
+    if ((error.code === 'content_rejected' || error.code === 'share_rejected') &&
+        ['minor_safety', 'nudity_or_sexual', 'graphic_violence'].includes(error.message)) {
+      return error.code + '_' + error.message
+    }
+    return error.code
+  }
   if (error instanceof DOMException && error.name === 'AbortError') return 'aborted'
   return 'network_error'
 }

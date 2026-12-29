@@ -104,7 +104,7 @@ describe('Google 授权码流程：PKCE 与 nonce', () => {
   it('回调缺 verifier（旧版 cookie）时按登录过期处理，不去换 token', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch')
     const res = await app.request('/api/auth/google/callback?state=s&code=c', { headers: { cookie: 'oauth_state=s|/dashboard' } }, env)
-    expect(res.headers.get('location')).toBe('/sign-in?error=oauth_state')
+    expect(res.headers.get('location')).toBe('/#signInError=oauth_state')
     expect(fetch).not.toHaveBeenCalled()
   })
 })

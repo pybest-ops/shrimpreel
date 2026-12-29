@@ -235,6 +235,10 @@ describe('其他依赖', () => {
   })
 
   it('审核：none 时 skipped；openai 查模型接口', async () => {
+    // 探测只看绑定，不发送用户图片或触发计费。
+    const run = vi.fn()
+    expect(await probe('moderation', { MODERATION_PROVIDER: 'clef', AI: { run }, IMAGES: {} })).toMatchObject({ status: 'ok', message: expect.stringContaining('Clef') })
+    expect(run).not.toHaveBeenCalled()
     expect(await probe('moderation', { MODERATION_PROVIDER: 'none' })).toMatchObject({ status: 'skipped' })
     stubFetch({ '/v1/models/omni-moderation-latest': { body: { id: 'omni-moderation-latest' } } })
     expect(await probe('moderation', { MODERATION_PROVIDER: 'openai', OPENAI_API_KEY: 'sk-test-12345678' })).toMatchObject({ status: 'ok' })

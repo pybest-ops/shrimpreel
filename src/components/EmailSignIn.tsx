@@ -5,8 +5,8 @@ import { useSession } from '#/lib/session'
 import { Turnstile } from './Turnstile'
 import { ErrorText, Spinner } from './ui'
 
-// 登录页的邮箱验证码登录，两步：填邮箱发码 → 输入 6 位验证码登录。
-// 登录成功后刷新会话，登录页会按 redirect 跳走；sign_up 统计按 sessionStorage 里记下的方式上报
+// 弹窗内的邮箱验证码登录，两步：填邮箱发码 → 输入 6 位验证码登录。
+// 登录成功后刷新会话，弹窗自动关闭；sign_up 统计按 sessionStorage 里记下的方式上报
 export function EmailSignIn() {
   const t = useContent().signIn
   const locale = useLocale()

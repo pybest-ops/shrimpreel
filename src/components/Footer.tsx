@@ -39,17 +39,22 @@ export function Footer() {
             <a href={column.href}>{column.all} →</a>
           </div>
         ))}
-      </div>
-      <AskAi />
-      <div className="border-t border-line">
-        <div className="container-page flex flex-wrap items-center gap-x-5 gap-y-3 py-6 footer-legal text-xs text-footer-fg/75">
-          <span className="mr-auto">{c.footer.rights}</span>
+        <div className="footer-column footer-column-legal">
+          <h2>{c.footer.legal}</h2>
           <LocalLink to="/privacy-policy">{c.footer.privacy}</LocalLink>
           <LocalLink to="/terms-of-service">{c.footer.terms}</LocalLink>
           <LocalLink to="/refund-policy">{c.footer.refund}</LocalLink>
           <LocalLink to="/report">{c.footer.report}</LocalLink>
           {site.aiMetadata.enabled ? <LocalLink to="/verify">{c.footer.verify}</LocalLink> : null}
           {CONSENT_REQUIRED ? <button type="button" onClick={() => window.dispatchEvent(new Event(CONSENT_OPEN_EVENT))}>{c.consent.settings}</button> : null}
+          <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>
+        </div>
+      </div>
+      <AskAi />
+      <div className="border-t border-line">
+        <div className="container-page flex flex-wrap items-center gap-x-5 gap-y-3 py-6 footer-legal text-xs text-footer-fg/75">
+          <span className="mr-auto">{c.footer.rights}</span>
+          <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>
         </div>
       </div>
     </footer>

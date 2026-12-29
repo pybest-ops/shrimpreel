@@ -108,7 +108,6 @@ export function zh(s: S): Content {
       pricingDescription: subs
         ? `${b} 积分包与月付、年付订阅：积分包永不过期，订阅随时可取消；处理失败自动退还积分。`
         : `${b} 积分包：一次购买，积分永不过期；处理失败自动退还积分，未使用的积分包 14 天内可退款。`,
-      signInTitle: `登录 – ${b}`,
       dashboardTitle: `我的文件 – ${b}`,
       privacyDescription: `${b} 如何收集、使用、保存和保护你上传的文件、处理结果及账户数据，以及你如何删除它们。`,
       termsDescription: `使用 ${b} 的规则：文件授权、可接受的用途、积分与退款，以及责任限制。`,
@@ -711,6 +710,7 @@ export function zh(s: S): Content {
         : '文件时长超出上限。',
       photo_too_small: `图片尺寸太小，请换一张短边至少 ${s.tool.input.imageConstraints?.minSide ?? s.upload.minSide} 像素的图片。`,
       photo_bad_ratio: `图片比例过窄或过扁，请换一张长边不超过短边 ${s.tool.input.imageConstraints?.maxRatio ?? s.upload.maxRatio} 倍的图片。`,
+      heic_unsupported: '当前浏览器无法直接解码 HEIC 照片，请先转为 JPG / PNG（或使用 iPhone / Mac 的 Safari 浏览器）后再上传。',
       length_required: '浏览器上传文件的方式不受支持，请换个浏览器重试。',
       unsupported_file_type: `请上传受支持的文件格式（${uploadTypes}）。`,
       invalid_upload: '请重新上传文件。',
@@ -734,6 +734,9 @@ export function zh(s: S): Content {
       oauth_failed: 'Google 登录失败，请重试。',
       network_error: '网络错误，请检查连接后重试。',
       content_rejected: '这张照片无法使用，请换一张符合内容规范的照片。',
+      content_rejected_minor_safety: '这张照片可能不符合儿童安全规范，请换一张照片。本次未扣积分。',
+      content_rejected_nudity_or_sexual: '这张照片可能包含裸露或色情内容，请换一张照片。本次未扣积分。',
+      content_rejected_graphic_violence: '这张照片可能包含血腥暴力或自残画面，请换一张照片。本次未扣积分。',
       moderation_unavailable: '暂时无法检查这张照片，请稍后重试。',
       moderation_not_configured: '上传功能暂不可用。',
       captcha_required: '请先完成人机验证。',
@@ -748,7 +751,10 @@ export function zh(s: S): Content {
       subscription_portal_unsupported: '这个订阅暂不支持在线管理付款，请联系客服。',
       subscription_cancel_unsupported: '这个订阅无法在这里取消，请联系客服。',
       media_removed: '该文件因举报已被下架。',
-      share_rejected: '这条视频没有通过内容审核，不能公开分享。',
+      share_rejected: '分享封面未通过内容审核，未能创建分享链接。',
+      share_rejected_minor_safety: '分享封面可能不符合儿童安全规范，请选择其他视频分享。',
+      share_rejected_nudity_or_sexual: '分享封面可能包含裸露或色情内容，请选择其他视频分享。',
+      share_rejected_graphic_violence: '分享封面可能包含血腥暴力或自残画面，请选择其他视频分享。',
       invalid_report: '请填写所有必填项、签名并勾选声明。',
       consent_required: '请先勾选同意框再生成。',
       not_found: '没有找到对应内容，可能不属于当前账号。',
@@ -766,7 +772,7 @@ export function zh(s: S): Content {
           { h: '我们收集哪些信息', p: [`使用 Google 登录时，我们从 Google 获取你的姓名、邮箱和头像；使用邮箱验证码登录时，我们只获取你的邮箱地址。处理文件时，我们保存你上传的文件和处理结果。支付信息由支付合作方处理，${b} 不会接触你的卡号。`] },
           { h: '我们如何使用', p: ['上传文件仅用于完成你请求的处理。邮箱用于账户运营、发送收据和服务通知（例如你提交的举报已处理）以及回复客服请求。我们不发送营销邮件。我们不出售个人数据，也不会用你的照片训练模型。'] },
           { h: '存储与保留', p: [`文件加密存储在我们的基础设施服务商处。上传的文件${photoRetention}，处理结果${videoRetention}；你也可以提前删除它们或注销账号。订单与支付记录按税务和财务要求保留。注销账号后，我们只保留邮箱地址的单向哈希，用于防止同一邮箱重复领取注册赠送。`, '登录或买积分前选的照片只保存在你的浏览器里，开始生成后或 24 小时后删除。手机扫码传的照片会经过我们的服务器中转：传到电脑后立即删除，最长保留 1 小时。'] },
-          { h: '安全检查', p: ['照片在使用前可能经过自动内容安全分类器检查，结果只用于执行内容规则，不作他用。公开表单使用防机器人服务保护，该服务可能处理你的 IP 地址和浏览器信号。生成的视频也可能经过同样的检查：交付前会从视频中截取几帧静态画面发给分类器，未通过的视频不会交付，积分会退回。'] },
+          { h: '安全检查', p: ['上传的照片、手机扫码中转的图片和分享封面在保存前可能由 Cloudflare Workers AI 检查是否包含裸露、色情、危害儿童安全或血腥暴力等内容。结果只用于执行内容规则，不作他用。公开表单使用防机器人服务保护，该服务可能处理你的 IP 地址和浏览器信号。生成的视频也可能经过同样的检查：交付前会从视频中截取几帧静态画面发给分类器，未通过的视频不会交付，积分会退回。'] },
           {
             h: 'Cookie 与统计',
             p: [

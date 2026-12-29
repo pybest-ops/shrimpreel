@@ -28,7 +28,7 @@ const NAV = [
 
 // 前端守卫只负责体验；真正的权限校验在 /api/admin/* 的 requireAdmin
 function AdminLayout() {
-  const { user, loading } = useSession()
+  const { user, loading, openSignIn } = useSession()
 
   if (loading) {
     return (
@@ -44,9 +44,20 @@ function AdminLayout() {
           <ClipboardList className="mx-auto size-10 text-muted" />
           <h1 className="font-display text-2xl">403 · 无权访问</h1>
           <p className="text-sm text-muted">{user ? '当前账号不是管理员。' : '请先登录管理员账号。'}</p>
-          <a href={user ? '/' : '/sign-in?redirect=/admin'} className="btn-primary">
-            {user ? '返回首页' : '去登录'}
-          </a>
+          {user ? (
+            <a href="/" className="btn-primary">
+              返回首页
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openSignIn({ title: '登录管理后台', body: '请使用管理员账号登录。' })}
+              className="btn-primary"
+              data-testid="admin-sign-in"
+            >
+              去登录
+            </button>
+          )}
         </div>
       </div>
     )

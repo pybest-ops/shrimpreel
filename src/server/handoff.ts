@@ -1,11 +1,12 @@
 import { Hono } from 'hono'
 import { rateLimit, readJson } from './http'
 import { readImageFile, readUploadForm } from './media'
+import { getModerationProvider, imageRejection } from './moderation'
 import { HANDOFF_PREFIX } from './retention'
 import type { AppContext } from './types'
 import { ApiError, randomToken, sha256Hex } from './util'
 
-// 扫码用手机传图：照片经 R2 中转回桌面浏览器，桌面再走正常的 selectFile → /api/uploads（审核在那一步）。
+// 扫码用手机传图：照片经 R2 中转回桌面浏览器，中转前审核，桌面重新提交文件时仍由 /api/uploads 独立审核。
 // 用 R2 而不是 KV：R2 强一致，KV 跨机房最长 60 秒才可见，还会缓存“不存在”，轮询会卡住。
 // 对象：handoff/<sha256(token)>/pending（等待中，customMetadata.expiresAt）→ 手机传完后换成 handoff/<hash>/photo → 桌面取走后留一个空的 taken 标记（再传返回 handoff_used 而不是 handoff_expired）；
 // 桌面取走即删，没取走的由 Cron 在 1 小时后清掉（retention.ts 的 sweepHandoff）。token 只在二维码的 URL fragment 里，不进日志。
@@ -47,6 +48,10 @@ handoffRoutes.post('/photo', async (c) => {
   if ((await c.env.MEDIA.head(keys.photo)) || (await c.env.MEDIA.head(keys.taken))) throw new ApiError(409, 'handoff_used')
   if (!(await pendingAlive(c.env, keys.pending))) throw new ApiError(410, 'handoff_expired')
   const { bytes, contentType } = await readImageFile(form)
+  // 先核验中转凭证再审核，拒绝时不存照片、不消耗传图机会。
+  const verdict = await getModerationProvider(c.env).checkImage({ bytes, contentType })
+  if (!verdict.allowed) throw imageRejection(verdict.reason)
+  if (!(await pendingAlive(c.env, keys.pending))) throw new ApiError(410, 'handoff_expired')
   // etagDoesNotMatch '*'：只在对象不存在时写入，两台手机同时传同一个 token 时只有一个成功
   const stored = await c.env.MEDIA.put(keys.photo, bytes, {
     httpMetadata: { contentType },

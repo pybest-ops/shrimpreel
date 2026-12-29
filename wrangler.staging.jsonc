@@ -23,7 +23,7 @@
     "SITE_URL": "https://video-template-staging.SUBDOMAIN.workers.dev",
     "PAYMENT_PROVIDER": "waffo",
     "VIDEO_PROVIDER": "fal",
-    "ADMIN_EMAILS": "admin@example.com",
+    "ADMIN_EMAILS": "pengyongbest@gmail.com",
     // 没有可 Onboard 的域名，staging 不发信（后台“邮件”页记为 skipped）
     "EMAIL_FROM": "",
     "WAFFO_ENVIRONMENT": "test",
@@ -40,11 +40,13 @@
     "TURNSTILE_SITE_KEY": "",
     // Umami 实例地址（不带路径的 https origin，如 https://umami.example.com）；留空 = 不代理。只在 Worker 端使用，不进前端
     "UMAMI_ORIGIN": "",
-    // 有 OPENAI_API_KEY 后改为 openai
-    "MODERATION_PROVIDER": "none",
+    // 预发与主配置使用同一套图片审核规则。
+    "MODERATION_PROVIDER": "clef",
     // 成片输出审核：frames | off。frames 需要 "media": { "binding": "MEDIA_TRANSFORM" } 绑定，见 wrangler.jsonc 的说明
     "OUTPUT_MODERATION": "off"
   },
+  "ai": { "binding": "AI" },
+  "images": { "binding": "IMAGES" },
   "d1_databases": [
     {
       "binding": "DB",

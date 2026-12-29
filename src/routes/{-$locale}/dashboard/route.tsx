@@ -2,7 +2,7 @@ import { Link, Outlet, createFileRoute, useRouterState } from '@tanstack/react-r
 import { Plus } from 'lucide-react'
 import { LocalLink, Spinner } from '#/components/ui'
 import { getContent, localeFromParam, stripLocale, useContent, useLocalePath } from '#/lib/i18n'
-import { signInHref, useSession } from '#/lib/session'
+import { useSession } from '#/lib/session'
 
 export const Route = createFileRoute('/{-$locale}/dashboard')({
   head: ({ params }) => ({
@@ -16,7 +16,7 @@ function DashboardLayout() {
   const d = c.dashboard
   const lp = useLocalePath()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const { user, config, loading } = useSession()
+  const { user, loading, openSignIn } = useSession()
 
   if (loading) {
     return (
@@ -29,9 +29,14 @@ function DashboardLayout() {
     return (
       <div className="container-page max-w-md py-24 text-center">
         <p className="text-muted">{c.common.signInRequired}</p>
-        <a href={signInHref(config, pathname, lp('/sign-in'))} className="btn-primary mt-6">
+        <button
+          type="button"
+          onClick={() => openSignIn()}
+          className="btn-primary mt-6"
+          data-testid="dashboard-sign-in"
+        >
           {c.nav.signIn}
-        </a>
+        </button>
       </div>
     )
   }

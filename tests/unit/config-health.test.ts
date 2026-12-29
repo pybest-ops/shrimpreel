@@ -87,6 +87,14 @@ describe('checkConfig', () => {
     expect(keys(input)).toEqual(['error:APP_ENV', 'error:SITE_URL', 'error:PAYMENT_PROVIDER', 'error:VIDEO_PROVIDER', 'error:MODERATION_PROVIDER'])
   })
 
+  it('Clef 仅需要 AI、IMAGES 绑定，任何一项缺失都不能通过检查', () => {
+    const input = ready({ vars: { MODERATION_PROVIDER: 'clef' }, secrets: { OPENAI_API_KEY: '' } })
+    for (const name of ['AI', 'IMAGES']) {
+      expect(keys({ ...input, bindings: [...input.bindings, name] })).toEqual(['error:bindings'])
+    }
+    expect(keys({ ...input, bindings: [...input.bindings, 'AI', 'IMAGES'] })).toEqual([])
+  })
+
   it('成片输出审核：frames 要有 MEDIA_TRANSFORM 绑定；off 在有输入审核时警告；mock 和未知值报错', () => {
     expect(checkConfig({ ...ready(), bindings: REQUIRED_BINDINGS })).toEqual([expect.objectContaining({ level: 'error', key: 'OUTPUT_MODERATION', message: expect.stringContaining('MEDIA_TRANSFORM') })])
     expect(keys(ready({ vars: { OUTPUT_MODERATION: 'off' } }))).toEqual(['warn:OUTPUT_MODERATION'])

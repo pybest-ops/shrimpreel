@@ -22,7 +22,6 @@ const LOCAL_DEV_VARS = {
   WAFFO_ENVIRONMENT: 'test',
   DODO_ENVIRONMENT: 'test',
   STRIPE_ENVIRONMENT: 'test',
-  ADMIN_EMAILS: 'admin@example.com',
   // 本地 send_email binding 只模拟发送；站点上线前 EMAIL_FROM 可能留空，e2e 的邮件用例仍要有发件地址
   EMAIL_FROM: 'noreply@example.com',
   GOOGLE_CLIENT_ID: '',
@@ -40,13 +39,17 @@ export default defineConfig(({ command, mode }) => ({
       configPath: mode === 'staging' ? 'wrangler.staging.jsonc' : undefined,
       config:
         command === 'serve'
-          ? (worker) => ({
-              vars: {
+          ? (worker) => {
+              // Workers AI 只支持远程调用。本地使用模拟审核，避免启动时连接 Cloudflare。
+              delete worker.ai
+              worker.vars = {
                 ...worker.vars,
                 ...LOCAL_DEV_VARS,
+                // 仅自动化测试使用示例管理员，日常开发沿用站点配置。
+                ...(mode === 'e2e' || sandboxProvider ? { ADMIN_EMAILS: 'admin@example.com' } : {}),
                 ...(sandboxProvider && sandboxSiteUrl ? { PAYMENT_PROVIDER: sandboxProvider, SITE_URL: sandboxSiteUrl } : {}),
-              },
-            })
+              }
+            }
           : undefined,
     }),
     tailwindcss(),

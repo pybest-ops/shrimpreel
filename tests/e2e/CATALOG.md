@@ -24,7 +24,7 @@
 | `src/server/shares.ts`、`v.$shareId` 页 | `share` |
 | `src/server/admin.ts`、`src/server/reports.ts`、`src/routes/admin/` | `admin`、`data-management`、`attribution` |
 | `src/server/settings.ts`、`src/server/runtime-config.ts`、`src/server/probes.ts` | `settings` |
-| `src/server/auth.ts`、`src/server/google.ts`、`sign-in` 页 | `sign-in`、`admin` |
+| `src/server/auth.ts`、`src/server/google.ts`、登录弹窗 | `sign-in`、`admin` |
 | `src/server/email.ts`、`src/server/email-templates.ts`、`src/server/resend.ts` | `email` |
 | `src/server/alerts.ts`、`src/server/client-error.ts`、错误页、`src/lib/translate-guard.ts` | `alerts`、`client-errors` |
 | `src/server/csp.ts`、页面里的内联脚本 | `security-headers` |
@@ -176,7 +176,7 @@ e2e 跑在本地 dev server 上，支付、视频、审核服务商都是 mock�
 ### 越权访问
 
 - `admin.spec.ts` › `未登录与普通用户进不了后台，后台接口同样拒绝`
-  - 概览和开发计划接口未登录返回 401、普通用户返回 403，普通用户直达开发计划也无权查看。
+  - 后台弹窗登录后留在原页。概览和开发计划接口未登录返回 401、普通用户返回 403，普通用户直达开发计划也无权查看。
 - `generation.spec.ts` › `上传校验与越权：伪装 JPEG 返回 415，不能用别人的上传发起生成`
   - 用别人的 upload 返回 400 `invalid_upload`，别人的 `/media/uploads` 读不到。
 - `data-management.spec.ts` › `用户账单与订单详情：实付与部分退款展示，他人订单接口与页面都拿不到`
@@ -202,17 +202,19 @@ e2e 跑在本地 dev server 上，支付、视频、审核服务商都是 mock�
 
 ### 登录跳转
 
-- `sign-in.spec.ts` › `登录后的跳转只落在站内：恶意 redirect 回退到个人中心，站内地址连同查询串和锚点保留`
-  - 4 种会被浏览器解析成站外地址的 redirect 都回到 `/dashboard`，没有任何请求发往站外；站内地址连同查询串和锚点保留。
-- `sign-in.spec.ts` › `登录页只显示已知错误码的文案：__proto__ 等原型属性名显示通用错误，页面不崩溃`
+- `sign-in.spec.ts` › `独立登录页已移除，Google 授权失败后在站内原页弹窗，非法地址回退首页`
+  - 中英文旧登录页返回 404。授权失败时，4 种非法地址都回到首页。合法地址保留查询串和锚点，刷新不再弹窗。
+- `sign-in.spec.ts` › `登录弹窗只显示已知错误码的文案：__proto__ 等原型属性名显示通用错误，页面不崩溃`
+- `sign-in.spec.ts` › `手机端 Google 一键登录账号冲突时原页弹窗，关闭后可从导航重试`
+  - 模拟 Google 一键登录失败，保留查询串和锚点，重开弹窗后清除上次错误。
 
 ### 邮箱验证码登录
 
 - `sign-in.spec.ts` › `邮箱验证码登录：发码后用验证码登录；错码、重复使用被拒；60 秒内不能重发`
   - 邮箱大小写和首尾空格归一化；60 秒内重发返回 429 `too_soon`；错码 400 `invalid_code`；正确的码登录后 `/api/me` 是该邮箱，同一个码再用返回 400。
 - `sign-in.spec.ts` › `邮箱验证码登录：输错 5 次后正确的码也作废；格式不对的邮箱返回 400`
-- `sign-in.spec.ts` › `登录页：Google 按钮下方用邮箱验证码登录，登录后回到 redirect`
-  - 本地开发时验证码随接口返回并自动填上，重发按钮在倒计时内不可用，登录后跳到 redirect。
+- `sign-in.spec.ts` › `导航登录弹窗：邮箱验证码登录后关闭弹窗并留在定价页`
+  - 本地开发时验证码随接口返回并自动填上，重发按钮在倒计时内不可用，登录后留在原页。
 - `sign-in.spec.ts` › `生成器：没照片、没勾选协议时点主按钮只出提示；没登录时弹出登录框，邮箱登录后照片还在`
   - 依次出现“先上传照片”“先勾选协议”的顶部提示且不打开登录框；勾选后打开登录弹窗，在弹窗里用邮箱验证码登录，弹窗关闭、仍在原页面、主角格子里的照片还在。
 
@@ -249,7 +251,7 @@ e2e 跑在本地 dev server 上，支付、视频、审核服务商都是 mock�
 - `smoke.spec.ts` › `新用户：登录 → 购买 → 生成 → 个人中心看到视频与账单`
   - 全程走 UI；导航栏登录弹窗内登录后弹窗关闭、仍停在首页；成片带 AI 角标，`video/mp4` 返回 200；账单 1 条订单、2 条流水（+套餐积分、−short 档）。
 - `smoke.spec.ts` › `中文站：购买流程全程保持 /zh 前缀`
-  - 全程保留 `/zh` 前缀，`lang` 为 `zh-CN`。
+  - 从个人中心弹窗登录，全程保留 `/zh` 前缀，`lang` 为 `zh-CN`。
 - `smoke.spec.ts` › `生成器就地购买：余额不足时按钮是够用的最便宜的包，点击进收银台，付款后积分到账`
   - 余额不足时 `generator-buy` 显示“够补缺口的最便宜的包”的积分和价格（从 site 推导），旁边有指向 `/pricing` 的“查看全部套餐”；点击直达 mock 收银台，付款后导航栏积分 = 原余额 + 包积分。
 
@@ -292,9 +294,9 @@ e2e 跑在本地 dev server 上，支付、视频、审核服务商都是 mock�
 
 - `seo.spec.ts` › `SSR 输出满足 seo-check 全部 error 级规则`
 - `seo.spec.ts` › `工具菜单和页脚按计费与栏目内容展示，手机端可进入工具目录`
-  - 核对一级图标、桌面悬停与移出、键盘开关、手机点击、空栏目隐藏和 404。菜单不展示具体用量，工具目录仍显示积分，页脚产品列保留价格入口。
+  - 核对一级菜单及子菜单图标、桌面悬停与移出、键盘开关、手机点击、空栏目隐藏和 404。菜单不展示具体用量，工具目录仍显示积分，页脚产品列保留价格入口。
 - `seo.spec.ts` › `移动端大额积分收进头像菜单，语言切换排在主菜单末尾`
-  - 用八位数余额检查手机品牌名、头像下的完整积分、菜单最末的语言切换及桌面顶栏。
+  - 用八位数余额检查手机品牌名、头像下的完整积分和账户菜单图标、菜单最末的语言切换及桌面顶栏。
 - `seo.spec.ts` › `中英文首页水合无报错，H1/标题与 SSR 一致`
   - 标语按中英文配置展示，页面仍只有一个 H1。
 - `seo.spec.ts` › `首页教程只切换图解，不修改工作台`

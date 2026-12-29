@@ -6,12 +6,13 @@ import { ConsentBanner } from '#/components/ConsentBanner'
 import { Toaster } from '#/components/Toast'
 import { Footer } from '#/components/Footer'
 import { Nav } from '#/components/Nav'
+import { SignInModal } from '#/components/SignInModal'
 import { LocalLink } from '#/components/ui'
 import { site } from '#/config/site'
 import { CONSENT_REQUIRED, clarityBootstrapScript, consentDefault, ga4BootstrapScript, type Consent } from '#/lib/consent'
 import { installErrorReporting, reportClientError } from '#/lib/error-report'
 import { htmlLang, loadContent, localeFromPathname, useContent } from '#/lib/i18n'
-import { SessionProvider } from '#/lib/session'
+import { SessionProvider, useSession } from '#/lib/session'
 import { THEME_COLOR, THEME_DEFAULT_MODE } from '#/lib/theme'
 import cleanFont from '../assets/fonts/figtree-latin-wght.woff2?url'
 import holidayFont from '../assets/fonts/young-serif-latin.woff2?url'
@@ -108,13 +109,32 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider>
+          {children}
+          <GlobalSignInModal />
+        </SessionProvider>
         {/* 全站轻提示（toast.warning 等） */}
         <Toaster />
         {CONSENT_REQUIRED ? <ConsentBanner ga4Id={site.analytics.ga4Id} /> : null}
         <Scripts />
       </body>
     </html>
+  )
+}
+
+// 全局登录弹窗：任何触发登录的入口（工作台、下单、个人中心、后台等）统一在当前页弹出登录框
+function GlobalSignInModal() {
+  const { user, signInRequest, closeSignIn } = useSession()
+  if (!signInRequest || user) return null
+  return (
+    <SignInModal
+      redirect={signInRequest.redirect}
+      initialError={signInRequest.initialError}
+      title={signInRequest.title}
+      body={signInRequest.body}
+      onBeforeGoogle={signInRequest.onBeforeGoogle}
+      onClose={closeSignIn}
+    />
   )
 }
 

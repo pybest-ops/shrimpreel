@@ -7,23 +7,24 @@ import { useDialogFocus } from '#/lib/use-dialog-focus'
 import { SignInPanel } from './SignInPanel'
 import { BrandIcon } from './ui'
 
-// 生成器的登录弹窗：不离开页面，已选的照片留在内存里。登录方式和登录页共用 SignInPanel；
-// 登录成功（会话里出现用户）后自动关闭。Esc、点遮罩或右上角关闭；打开期间禁止背景滚动
-// title、body：弹窗标题和说明，不传用生成器的文案（导航栏登录传登录页的文案）
+// 全站共用一个登录弹窗。生成器和后台可以指定各自的标题和说明。
 export function SignInModal({
   redirect,
+  initialError,
   onClose,
   onBeforeGoogle,
   title,
   body,
 }: {
   redirect: string
+  initialError?: string
   onClose: () => void
   onBeforeGoogle?: () => Promise<void> | void
   title?: string
   body?: string
 }) {
-  const g = useContent().generator
+  // 默认使用当前语言的通用登录文案。
+  const { signIn, generator } = useContent()
   const { user } = useSession()
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -61,13 +62,13 @@ export function SignInModal({
           <div className="flex min-w-0 items-center gap-2.5">
             <BrandIcon className="size-8 shrink-0 text-xs" />
             <h2 id="sign-in-modal-title" className="truncate font-display text-lg sm:text-xl">
-              {title ?? g.signInTitle}
+              {title ?? signIn.title}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label={g.close}
+            aria-label={generator.close}
             data-testid="sign-in-modal-close"
             className="grid size-11 -mr-2 shrink-0 place-items-center rounded-full text-muted hover:bg-bg-soft hover:text-fg"
           >
@@ -75,8 +76,8 @@ export function SignInModal({
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 text-center sm:px-7 sm:py-6">
-          <p className="text-sm text-muted">{body ?? g.signInBody}</p>
-          <SignInPanel redirect={redirect} onBeforeGoogle={onBeforeGoogle} />
+          <p className="text-sm text-muted">{body ?? signIn.body}</p>
+          <SignInPanel redirect={redirect} initialError={initialError} onBeforeGoogle={onBeforeGoogle} />
         </div>
       </div>
     </div>,

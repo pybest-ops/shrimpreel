@@ -95,7 +95,7 @@ export function AiBadge() {
 export function ErrorText({ code }: { code: string | null }) {
   const errors = useContent().errors
   if (!code) return null
-  // code 可能来自地址栏（/sign-in?error=），只认文案表自己的键，避免 __proto__ 之类取到原型属性
+  // code 可能来自地址栏（Google 登录错误码），只认文案表自己的键，避免 __proto__ 之类取到原型属性
   return (
     <p role="alert" className="text-sm text-red-600 dark:text-red-400">
       {Object.hasOwn(errors, code) ? errors[code] : errors.internal_error}

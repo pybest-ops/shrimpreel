@@ -225,7 +225,7 @@ export async function runSeoCheck({ base = 'http://127.0.0.1:3000', production =
     if (dates.updatedAt < dates.publishedAt) cfg('error', `${label}.updatedAt 早于 publishedAt`)
   }
   checkDates('site.seo', site.seo)
-  const reservedSlugs = new Set(['tools', 'free-tools', 'use-cases', 'compare', 'phone-upload', 'guides', 'pricing', 'report', 'verify', 'privacy-policy', 'terms-of-service', 'refund-policy', 'sign-in', 'dashboard', 'checkout', 'admin', 'api', ...LOCALES])
+  const reservedSlugs = new Set(['tools', 'free-tools', 'use-cases', 'compare', 'phone-upload', 'guides', 'pricing', 'report', 'verify', 'privacy-policy', 'terms-of-service', 'refund-policy', 'dashboard', 'checkout', 'admin', 'api', ...LOCALES])
   const seenSlugs = new Set()
   // 工具页、教程和旧指南重定向共享一级地址，必须排除重名。
   for (const tool of TOOLS) {

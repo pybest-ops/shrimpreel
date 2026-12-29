@@ -251,7 +251,7 @@ const modalityNotes =
    - 把 site.tool.modes 的 billing 设为 per_minute 或 fixed；分轨类站点（如 separate-vocals）在 outputs 里列多轨（vocals / instrumental）。
    - 把 site.tool.samples 改为 kind: 'audio'，替换 public/demo/* 为自有音频前后对比文件，同时替换 public/og.png 与 public/favicon.svg。
 3. 接入真实推理接口（src/tool/provider.ts）：
-   - 在 src/tool/provider.ts 实现 createToolProvider（对接 Replicate / fal / 自建 GPU 服务，完成后返回 outputs 数组），wrangler.jsonc 设 "VIDEO_PROVIDER": "tool" 与 "MODERATION_PROVIDER": "none"。`
+   - 在 src/tool/provider.ts 实现 createToolProvider（对接 Replicate / fal / 自建 GPU 服务，完成后返回 outputs 数组），wrangler.jsonc 设 "VIDEO_PROVIDER": "tool"，保留图片审核默认值（纯音频文件不送审）。`
     : modality === 'image'
       ? `2. 配置图片模式与对比样例（src/config/site.ts）：
    - 按产品调整 site.tool.modes（如去背景 / 2x / 4x 放大）与计费积分；去背景站点在 sample 里加 checkerboard: true。
@@ -261,7 +261,7 @@ const modalityNotes =
       : `2. 换素材与视频源（src/config/site.ts）：
    - 替换 public/demo/*、public/og.png、public/favicon.svg，并把各时长源视频放入 seed/templates/ 上传至 R2 templates/。
 3. 配置视频服务商：
-   - wrangler.jsonc 选择 VIDEO_PROVIDER（fal / yir / nanoapi / haomao / tool）并配置对应密钥与 MODERATION_PROVIDER=openai。`
+   - wrangler.jsonc 选择 VIDEO_PROVIDER（fal / yir / nanoapi / haomao / tool）并配置对应密钥，保留 MODERATION_PROVIDER=clef 及 AI、IMAGES 绑定。`
 
 console.log(`
 接下来必须人工完成：

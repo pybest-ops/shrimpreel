@@ -1,6 +1,5 @@
-import { useRouterState } from '@tanstack/react-router'
 import { ArrowRight, CircleAlert, CircleCheck, Coins, Download, FileUp, ImagePlus, Upload, Music2, Smartphone, Sparkles, Expand, AudioLines, Check, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   DISPLAY_STYLES,
   DISPLAY_TOOL_MODES,
@@ -32,7 +31,6 @@ import { Preview, ZoomView } from './Preview'
 import { PhoneUploadPanel } from './PhoneUploadPanel'
 import { AudioCompare } from './showcase/AudioCompare'
 import { ImageCompare } from './showcase/ImageCompare'
-import { SignInModal } from './SignInModal'
 import { toast } from './Toast'
 import { AiBadge, ErrorText, LocalLink, Spinner, formatDate } from './ui'
 
@@ -70,8 +68,7 @@ export function Generator({
   const c = useContent()
   const g = c.generator
   const locale = useLocale()
-  const pathname = useRouterState({ select: (s) => s.location.href })
-  const { user, loading, refresh } = useSession()
+  const { user, loading, refresh, openSignIn, signInRequest } = useSession()
   // 两个照片槽：第 1 槽 = 源视频左边的人（单人风格只用它），第 2 槽 = 右边的人；切回单人风格时第 2 槽保留在状态里但被忽略
   const [photos, setPhotos] = useState<Photos>([null, null])
   // 多人风格（styles[].seats）可选位置的照片；主角占第 1 个位置，存在 photos[0]
@@ -96,9 +93,6 @@ export function Generator({
   // 点按钮时没勾选协议：把协议那一行滚到可见并短暂高亮
   const consentRef = useRef<HTMLLabelElement>(null)
   const [consentFlash, setConsentFlash] = useState(false)
-  // 没登录时点主按钮打开登录弹窗，不离开页面
-  const [signInOpen, setSignInOpen] = useState(false)
-  const closeSignIn = useCallback(() => setSignInOpen(false), [])
   const [submitting, setSubmitting] = useState(false)
   const [loadingSampleId, setLoadingSampleId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -504,7 +498,7 @@ export function Generator({
 
   // 只在用户没有编辑文字时接收剪贴板的图片
   useEffect(() => {
-    if (busy || site.tool.input.kind !== 'image' || signInOpen) return
+    if (busy || site.tool.input.kind !== 'image' || signInRequest) return
     function paste(event: ClipboardEvent) {
       if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable], [role=dialog]')) return
       const file = event.clipboardData?.files[0]
@@ -514,7 +508,7 @@ export function Generator({
     }
     document.addEventListener('paste', paste)
     return () => document.removeEventListener('paste', paste)
-  }, [busy, signInOpen, photos, need])
+  }, [busy, signInRequest, photos, need])
 
   // 仅清空当前任务的文件和授权，保留处理模式
   function clearFiles() {
@@ -828,7 +822,7 @@ export function Generator({
             type="button"
             className="btn-primary w-full py-3.5"
             onClick={() => {
-              if (checkReady()) setSignInOpen(true)
+              if (checkReady()) openSignIn({ title: g.signInTitle, body: g.signInBody })
             }}
             data-testid="generator-sign-up"
           >
@@ -914,7 +908,6 @@ export function Generator({
           }} />
         )}
       </div>
-      {signInOpen && !user ? <SignInModal redirect={pathname} onClose={closeSignIn} /> : null}
     </section>
   )
 }

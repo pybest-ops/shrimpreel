@@ -1,11 +1,10 @@
 import { Check, CreditCard, LockKeyhole, RotateCcw, ShieldCheck } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { TOOL_MODES, anchorPrice, formatCreditPrice, formatPrice, packageEstimate, packageMakes, sellingPlans, site, type SubscriptionPlan } from '#/config/site'
 import { useCheckout } from '#/lib/checkout'
 import { useContent } from '#/lib/i18n'
 import { useSession } from '#/lib/session'
 import { ErrorText, Spinner } from './ui'
-import { SignInModal } from './SignInModal'
 
 // 首页合并积分包共用权益，独立定价页保留逐包说明
 function PackBenefits() {
@@ -69,37 +68,16 @@ export function Pricing({ headingLevel = 3, sharedBenefits = false }: { headingL
   const GroupHeading = headingLevel === 2 ? 'h2' : 'h3'
   const CardHeading = sellingPlans.length ? (headingLevel === 2 ? 'h3' : 'h4') : GroupHeading
   const { buy, pending, error, checkoutPaused, paused, loading } = useCheckout()
-  const { user, config } = useSession()
+  const { config } = useSession()
   // 跟随后台当前收款渠道，未加载或暂停收款时不承诺可用的支付方式。
   const provider = config?.paymentProvider
-  // 未登录点购买：弹登录窗（不再整页跳 /sign-in），登录成功后自动继续买刚才选的套餐。
-  // useCheckout 里未登录跳 /sign-in 的分支保留作兜底（弹窗路径覆盖了定价页这个入口）
-  const [signInOpen, setSignInOpen] = useState(false)
-  const [pendingPackage, setPendingPackage] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (user && pendingPackage) {
-      buy(pendingPackage)
-      setPendingPackage(null)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, pendingPackage])
-
-  function handleBuy(id: string) {
-    if (!user) {
-      setPendingPackage(id)
-      setSignInOpen(true)
-      return
-    }
-    buy(id)
-  }
 
   function buyButton(id: string, primary: boolean, label: string) {
     return (
       <button
         type="button"
-        onClick={() => handleBuy(id)}
-        // 会话还在加载时 user 为空，此时点击会把已登录用户误送去登录页
+        onClick={() => void buy(id)}
+        // 会话还在加载时 user 为空，此时点击会给已登录用户误弹登录框
         disabled={pending !== null || loading || paused}
         className={`${primary ? 'btn-primary' : 'btn-ghost'} mt-auto w-full`}
         data-testid={`buy-${id}`}
@@ -207,18 +185,6 @@ export function Pricing({ headingLevel = 3, sharedBenefits = false }: { headingL
       <ErrorText code={error} />
       <p className="text-center text-xs text-muted">{p.note}</p>
       {!checkoutPaused && (provider === 'waffo' || provider === 'mock') ? <WaffoCheckout preview={provider === 'mock'} /> : null}
-
-      {signInOpen && !user ? (
-        <SignInModal
-          redirect="/pricing"
-          onClose={() => {
-            setSignInOpen(false)
-            setPendingPackage(null)
-          }}
-          title={c.signIn.title}
-          body={c.signIn.body}
-        />
-      ) : null}
     </div>
   )
 }

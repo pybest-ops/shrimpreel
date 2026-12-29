@@ -14,7 +14,7 @@
 | 趋势来源平台 | `--platform` → `site.trendPlatform` | 保留模板值 |
 | 趋势简介 | `whatIs`、`articles.trend` | 推断；不确定的事实（起源、作者、日期）不要编，写得概括一些 |
 | 客服邮箱 | `--email` → `site.supportEmail` | 默认 `support@<域名>`；域名是占位时加 `TODO(site)` |
-| 管理员邮箱 | 上线时的 `ADMIN_EMAILS`（本地保持 `admin@example.com`） | 留空，上线前补 |
+| 管理员邮箱 | 上线时的 `ADMIN_EMAILS`（仅自动化测试用 `admin@example.com`） | 沿用模板配置，上线前核对 |
 | 语言 | `site.ts` 的 `LOCALES` | 保持 `en` + `zh`；要加语言见 README“上新词流程”第 3 步 |
 | 积分包与价格 | `site.packages` | 保留模板值 |
 | 时长档位 | `site.durations` | 保留模板值 |

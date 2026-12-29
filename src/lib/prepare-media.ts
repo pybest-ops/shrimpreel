@@ -1,7 +1,13 @@
 import { site } from '#/config/site'
 import { preparePhoto } from './prepare-photo'
 
-export type MediaProblem = 'photo_too_small' | 'photo_bad_ratio' | 'unsupported_file_type' | 'file_too_large' | 'media_too_long'
+export type MediaProblem =
+  | 'photo_too_small'
+  | 'photo_bad_ratio'
+  | 'heic_unsupported'
+  | 'unsupported_file_type'
+  | 'file_too_large'
+  | 'media_too_long'
 
 export interface PreparedMedia {
   file: File
@@ -41,11 +47,12 @@ function probeMediaDuration(file: File, kind: 'audio' | 'video'): Promise<number
 export async function prepareMedia(file: File): Promise<PreparedMedia> {
   const input = site.tool.input
   if (input.kind === 'image') {
-    if (input.imageConstraints) {
-      const prepared = await preparePhoto(file)
-      if (prepared.problem) return { file: prepared.file, durationSeconds: null, problem: prepared.problem }
-      file = prepared.file
-    }
+    const prepared = await preparePhoto(file, {
+      constraints: input.imageConstraints,
+      allowedTypes: input.contentTypes,
+    })
+    if (prepared.problem) return { file: prepared.file, durationSeconds: null, problem: prepared.problem }
+    file = prepared.file
     if (!(input.contentTypes as readonly string[]).includes(file.type)) {
       return { file, durationSeconds: null, problem: 'unsupported_file_type' }
     }

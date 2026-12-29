@@ -5,9 +5,7 @@ import { useSession } from '#/lib/session'
 import { EmailSignIn } from './EmailSignIn'
 import { ErrorText, GoogleIcon, Spinner } from './ui'
 
-// 登录方式的通用面板：登录页和生成器的登录弹窗共用，改一处两边都生效。
-// Google 登录整页跳转，跳之前先调 onBeforeGoogle（生成器用它把已选照片暂存到本地）；
-// 邮箱验证码和本地开发登录不离开页面，登录成功后会话里出现用户，外层据此跳转或关闭弹窗
+// Google 登录需离站授权，邮箱验证码和本地开发登录成功后在当前页关闭弹窗。
 export function SignInPanel({
   redirect,
   initialError = null,

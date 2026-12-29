@@ -147,7 +147,6 @@ export function en(s: S) {
       pricingDescription: subs
         ? `Credit packs and monthly or yearly plans for ${b}. Pack credits never expire, cancel a plan anytime, failed jobs are refunded automatically.`
         : `Simple credit packs for ${b}. Pay once, credits never expire, failed jobs are refunded automatically.`,
-      signInTitle: `Sign in – ${b}`,
       dashboardTitle: `My files – ${b}`,
       privacyDescription: `How ${b} collects, uses and protects the files and account data behind your ${b} workspace.`,
       termsDescription: `The rules for using ${b}: file rights, acceptable use, credits and liability.`,
@@ -777,6 +776,7 @@ export function en(s: S) {
         : 'That file exceeds the duration limit.',
       photo_too_small: `That image is too small. Please use one at least ${s.tool.input.imageConstraints?.minSide ?? s.upload.minSide} px on its shorter side.`,
       photo_bad_ratio: `That image is too narrow or too wide. Please pick one whose long side is at most ${s.tool.input.imageConstraints?.maxRatio ?? s.upload.maxRatio}× its short side.`,
+      heic_unsupported: 'Your browser cannot decode HEIC photos directly. Please convert the photo to JPG or PNG (or use Safari on iPhone/Mac) and try again.',
       length_required: 'Your browser sent the file in a way we can’t accept. Please try again in another browser.',
       unsupported_file_type: `Please upload a supported file (${uploadTypes}).`,
       invalid_upload: 'Please upload your file again.',
@@ -800,6 +800,9 @@ export function en(s: S) {
       oauth_failed: 'Google sign-in failed. Please try again.',
       network_error: 'Network error. Check your connection and try again.',
       content_rejected: 'This photo can’t be used. Choose a different photo that follows our content rules.',
+      content_rejected_minor_safety: 'This photo may not meet our child safety guidelines. Please choose another photo. No credits were charged.',
+      content_rejected_nudity_or_sexual: 'This photo may contain nudity or sexual content. Please choose another photo. No credits were charged.',
+      content_rejected_graphic_violence: 'This photo may show graphic violence or self-harm. Please choose another photo. No credits were charged.',
       moderation_unavailable: 'We couldn’t check this photo right now. Please try again in a minute.',
       moderation_not_configured: 'Uploads are temporarily unavailable.',
       captcha_required: 'Please complete the verification.',
@@ -814,7 +817,10 @@ export function en(s: S) {
       subscription_portal_unsupported: 'Payment management isn’t available for this subscription. Please contact support.',
       subscription_cancel_unsupported: 'This subscription can’t be canceled here. Please contact support.',
       media_removed: 'This file was removed after a content report.',
-      share_rejected: 'This video can’t be shared publicly because it didn’t pass our content check.',
+      share_rejected: 'The preview image didn’t pass our content check. This share link couldn’t be created.',
+      share_rejected_minor_safety: 'The preview image may not meet our child safety guidelines. Please choose another video to share.',
+      share_rejected_nudity_or_sexual: 'The preview image may contain nudity or sexual content. Please choose another video to share.',
+      share_rejected_graphic_violence: 'The preview image may show graphic violence or self-harm. Please choose another video to share.',
       invalid_report: 'Please fill in every required field, sign and confirm the statement.',
       consent_required: 'Please confirm the consent box before generating.',
       not_found: 'We couldn’t find that. It may belong to a different account.',
@@ -832,7 +838,7 @@ export function en(s: S) {
           { h: 'What we collect', p: [`When you sign in with Google we receive your name, email address and profile picture from Google; when you sign in with an email code we only receive your email address. We store the files you upload and the results you request. Payment details are handled by our payment partner; ${b} never sees your card number.`] },
           { h: 'How we use it', p: ['Your upload is used only to process your request. We use your email to operate your account, send receipts and service notices (such as when a report you filed is resolved) and answer support requests. We do not send marketing email. We do not sell personal data and do not use your photos to train models.'] },
           { h: 'Storage and retention', p: [`Files are stored with our infrastructure provider in encrypted form. Uploaded files are ${photoRetention} and results are ${videoRetention}, unless you delete them or your account sooner. Order and payment records are kept as required for tax and accounting. When you delete your account we keep only a one-way hash of your email address, so the same email cannot claim the sign-up bonus twice.`, 'A photo you pick before signing in or buying credits is kept only in your browser and deleted once a render starts or after 24 hours. A photo sent from your phone by QR code passes through our server: it is deleted as soon as it reaches your computer and kept for 1 hour at most.'] },
-          { h: 'Safety checks', p: ['Before a photo is used it may be checked by an automated content-safety classifier. The check runs only to enforce our rules, and its result is not used for anything else. Public forms are protected by a bot-detection service that may process your IP address and browser signals. Finished videos may be checked in the same way: a few still frames are taken from the video and sent to the classifier before the video is delivered, and a video that fails the check is not delivered and its credits are refunded.'] },
+          { h: 'Safety checks', p: ['We may use Cloudflare Workers AI to check uploaded photos, QR transfers and share previews for nudity, sexual content, child safety risks and graphic violence before storage. The check runs only to enforce our rules, and its result is not used for anything else. Public forms are protected by a bot-detection service that may process your IP address and browser signals. Finished videos may be checked in the same way: a few still frames are taken from the video and sent to the classifier before the video is delivered, and a video that fails the check is not delivered and its credits are refunded.'] },
           {
             h: 'Cookies and analytics',
             p: [

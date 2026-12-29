@@ -1,11 +1,10 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import { BookOpen, BriefcaseBusiness, ChevronDown, Columns2, Gift, Images, Languages, LayoutGrid, LogOut, Menu, Moon, Sun, Tag, X, type LucideIcon } from 'lucide-react'
+import { ArrowRight, AudioLines, BookOpen, BriefcaseBusiness, ChevronDown, Columns2, CreditCard, Expand, FileText, FolderOpen, Gift, Images, Languages, LayoutGrid, LogIn, LogOut, Menu, Moon, Settings, Shield, Sparkles, Sun, Tag, Video, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent } from 'react'
-import { LOCALE_META, LOCALES, TOOLS, FREE_TOOLS, isEnglishOnlyPath } from '#/config/site'
+import { LOCALE_META, LOCALES, TOOLS, FREE_TOOLS, findToolMode, isEnglishOnlyPath, site } from '#/config/site'
 import { htmlLang, switchLocalePath, useContent, useLocale, useLocalePath } from '#/lib/i18n'
 import { articleMenus, toolGroups } from '#/lib/catalog'
 import { useSession } from '#/lib/session'
-import { SignInModal } from './SignInModal'
 import { LocalLink, Logo } from './ui'
 
 // 仅宽屏鼠标使用悬停。混合设备上的触摸操作仍按点击处理。
@@ -62,10 +61,16 @@ export function Nav() {
   const topics = sections.filter((item) => item.key !== 'guides')
   const workspace = lp('/') + '#create'
   const examples = lp('/') + '#examples'
-  // 只给一级入口配图标，下拉框内的快捷链接保留纯文字。
-  const link = (href: string, label: string, Icon?: LucideIcon) => (
-    <a href={href} aria-current={pathname === href ? 'page' : undefined}>
-      {Icon ? <Icon size={16} aria-hidden /> : null}{label}
+  // 工具子菜单沿用工作台的模式图标。
+  const toolIcon = (id: string) => {
+    if (site.tool.outputKind === 'video') return Video
+    if (site.tool.outputKind === 'audio') return AudioLines
+    return findToolMode(id)?.icon === 'expand' ? Expand : Sparkles
+  }
+  // 一级入口和下拉链接都必须提供图标。
+  const link = (href: string, label: string, Icon: LucideIcon) => (
+    <a key={href} href={href} aria-current={pathname === href ? 'page' : undefined}>
+      <Icon size={16} aria-hidden />{label}
     </a>
   )
   // 桌面鼠标悬停展开。触屏、折叠菜单和键盘仍可主动切换。
@@ -107,23 +112,21 @@ export function Nav() {
               {groups.map((group) => (
                 <div className="nav-group" key={group.title}>
                   {groups.length > 1 ? <p>{group.title}</p> : null}
-                  {group.links.slice(0, 4).map((item) => (
-                    <a key={item.href} href={item.href}>{item.label}</a>
-                  ))}
+                  {group.links.slice(0, 4).map((item) => link(item.href, item.label, toolIcon(item.id)))}
                 </div>
               ))}
             </div>
-            <div className="nav-more">{link(lp('/tools'), c.catalog.allTools)}{link(workspace, c.studio.workspace)}{topics.length ? link(examples, c.nav.examples) : null}</div>
+            <div className="nav-more">{link(lp('/tools'), c.catalog.allTools, Wrench)}{link(workspace, c.studio.workspace, LayoutGrid)}{topics.length ? link(examples, c.nav.examples, Images) : null}</div>
           </>)}
           {FREE_TOOLS.length ? link(lp('/free-tools'), c.catalog.freeTools, Gift) : null}
           {!topics.length || TOOLS.length === 1 ? link(examples, c.nav.examples, Images) : null}
           {topics.map((item) => dropdown(item.key, item.title, item.key === 'compare' ? Columns2 : BriefcaseBusiness, <>
-            {item.links.map((entry) => <a key={entry.href} href={entry.href}>{entry.label}</a>)}
-            <div className="nav-more">{link(item.href, item.all)}</div>
+            {item.links.map((entry) => link(entry.href, entry.label, item.key === 'compare' ? Columns2 : FileText))}
+            <div className="nav-more">{link(item.href, item.all, ArrowRight)}</div>
           </>))}
           {guides ? link(guides.href, guides.title, BookOpen) : null}
           {link(lp('/pricing'), c.nav.pricing, Tag)}
-          <div className="mt-2 border-t border-line pt-2 empty:hidden lg:hidden"><LanguageLinks /></div>
+          <div className="mt-2 border-t border-line pt-2 empty:hidden lg:hidden"><LanguageLinks inHeader /></div>
         </div>
         <div className="flex items-center gap-1.5">
           <LanguageSwitcher />
@@ -149,13 +152,10 @@ export function Nav() {
 function AccountButton() {
   const c = useContent()
   const lp = useLocalePath()
-  const { user, loading, signOut } = useSession()
+  const { user, loading, signOut, openSignIn } = useSession()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  // 登录弹窗：打开时记下当前页面地址作为登录后的回跳地址，null = 弹窗关闭
-  const [signInRedirect, setSignInRedirect] = useState<string | null>(null)
-  const closeSignIn = useCallback(() => setSignInRedirect(null), [])
 
   useEffect(() => {
     if (!open) return
@@ -169,20 +169,14 @@ function AccountButton() {
   if (loading) return <span className="inline-block h-9 w-20" aria-hidden />
   if (!user) {
     return (
-      <>
-        {/* 弹窗登录：邮箱验证码登录后留在当前页；Google 登录要跳出站外，回来时落回打开弹窗的页面（含查询串和锚点） */}
-        <button
-          type="button"
-          onClick={() => setSignInRedirect(`${location.pathname}${location.search}${location.hash}`)}
-          className="btn-ghost ml-2 px-5 py-2"
-          data-testid="nav-sign-in"
-        >
-          {c.nav.signIn}
-        </button>
-        {signInRedirect ? (
-          <SignInModal redirect={signInRedirect} onClose={closeSignIn} title={c.signIn.title} body={c.signIn.body} />
-        ) : null}
-      </>
+      <button
+        type="button"
+        onClick={() => openSignIn()}
+        className="btn-ghost ml-2 px-5 py-2"
+        data-testid="nav-sign-in"
+      >
+        <LogIn size={16} aria-hidden />{c.nav.signIn}
+      </button>
     )
   }
   const initial = (user.name ?? user.email).slice(0, 1).toUpperCase()
@@ -212,17 +206,17 @@ function AccountButton() {
           {/* 手机顶栏只显示头像，完整余额放在账户信息下方。 */}
           <p className="nav-balance mb-1 border-b border-line px-3 pb-3 text-sm font-semibold lg:hidden">{c.generator.balance(user.credits)}</p>
           {[
-            { to: '/dashboard', label: c.nav.dashboard },
-            { to: '/dashboard/billing', label: c.nav.billing },
-            { to: '/dashboard/settings', label: c.nav.settings },
+            { to: '/dashboard', label: c.nav.dashboard, Icon: FolderOpen },
+            { to: '/dashboard/billing', label: c.nav.billing, Icon: CreditCard },
+            { to: '/dashboard/settings', label: c.nav.settings, Icon: Settings },
           ].map((item) => (
-            <LocalLink key={item.to} to={item.to} className="block rounded-lg px-3 py-2 text-sm hover:bg-bg-soft" onClick={() => setOpen(false)}>
-              {item.label}
+            <LocalLink key={item.to} to={item.to} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-bg-soft" onClick={() => setOpen(false)}>
+              <item.Icon size={16} aria-hidden />{item.label}
             </LocalLink>
           ))}
           {user.role === 'admin' ? (
-            <a href="/admin" className="block rounded-lg px-3 py-2 text-sm hover:bg-bg-soft">
-              {c.nav.admin}
+            <a href="/admin" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-bg-soft">
+              <Shield size={16} aria-hidden />{c.nav.admin}
             </a>
           ) : null}
           <button
@@ -327,9 +321,9 @@ export function LanguageSwitcher() {
                 lang={link.tag}
                 aria-current={link.current ? 'page' : undefined}
                 onClick={withHash}
-                className={`block rounded-lg px-3 py-2 text-sm hover:bg-bg-soft ${link.current ? 'font-semibold' : ''}`}
+                className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-bg-soft ${link.current ? 'font-semibold' : ''}`}
               >
-                {link.name}
+                <Languages size={16} aria-hidden />{link.name}
               </a>
             </li>
           ))}
@@ -340,13 +334,13 @@ export function LanguageSwitcher() {
 }
 
 // 页脚：始终渲染全部语言链接，SSR HTML 里就有，给爬虫和不用 JS 的访客
-export function LanguageLinks() {
+export function LanguageLinks({ inHeader = false }: { inHeader?: boolean }) {
   const c = useContent()
   const links = useLocaleLinks()
   if (!links.length) return null
   return (
     <nav aria-label={c.nav.language} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-      <Languages className="size-4" aria-hidden />
+      {!inHeader && <Languages className="size-4" aria-hidden />}
       {links.map((link) => (
         <a
           key={link.locale}
@@ -355,9 +349,9 @@ export function LanguageLinks() {
           lang={link.tag}
           aria-current={link.current ? 'page' : undefined}
           onClick={withHash}
-          className={link.current ? 'font-semibold text-footer-fg' : 'text-footer-fg/75 hover:text-footer-fg'}
+          className={inHeader ? 'gap-2' : link.current ? 'font-semibold text-footer-fg' : 'text-footer-fg/75 hover:text-footer-fg'}
         >
-          {link.name}
+          {inHeader && <Languages size={16} aria-hidden />}{link.name}
         </a>
       ))}
     </nav>

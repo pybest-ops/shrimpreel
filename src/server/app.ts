@@ -47,7 +47,7 @@ import { enqueueJob, failGeneration, handleDeadLetter, handleVideoJob } from './
 import { handoffRoutes } from './handoff'
 import { jobToken, readToolFile, readUploadForm, serveR2Object, verifyUploadSignature } from './media'
 import { landingKey } from './seo'
-import { getModerationProvider } from './moderation'
+import { getModerationProvider, imageRejection } from './moderation'
 import { processPaymentEvent } from './orders'
 import { reconcileOrder, reconcilePendingOrders } from './reconcile'
 import { normalizeCode, redeemCode } from './redeem'
@@ -196,14 +196,20 @@ app.get('/api/auth/google/start', async (c) => {
 app.get('/api/auth/google/callback', async (c) => {
   const [expectedState, verifier, nonce, ...rest] = (getCookie(c, 'oauth_state') ?? '').split('|')
   const redirectTo = rest.join('|')
+  // 失败时回到原页面打开登录弹窗。错误码放在锚点末尾，避免被支付结果页清除查询参数。
+  const signInError = (code: string) => {
+    // 授权过期、没有有效回跳地址时在首页提示。
+    const path = safeRedirectPath(redirectTo, '/')
+    return c.redirect(`${path}${path.includes('#') ? '&' : '#'}signInError=${encodeURIComponent(code)}`)
+  }
   deleteCookie(c, 'oauth_state', { path: '/api/auth/google' })
   const state = c.req.query('state') ?? ''
   const code = c.req.query('code')
   if (!expectedState || !verifier || !nonce || !code || !constantTimeEqual(state, expectedState)) {
-    return c.redirect('/sign-in?error=oauth_state')
+    return signInError('oauth_state')
   }
   const config = googleOAuthConfig(c.env, new URL(c.req.url).origin)
-  if (!config) throw new ApiError(503, 'google_not_configured')
+  if (!config) return signInError('google_not_configured')
   try {
     const profile = await exchangeGoogleCode(code, config, { verifier, nonce })
     const user = await upsertUser(c.env, {
@@ -220,7 +226,7 @@ app.get('/api/auth/google/callback', async (c) => {
   } catch (error) {
     const code = error instanceof ApiError ? error.code : 'oauth_failed'
     if (!(error instanceof ApiError)) console.error(error)
-    return c.redirect(`/sign-in?error=${code}`)
+    return signInError(code)
   }
   return c.redirect(safeRedirectPath(redirectTo, '/dashboard'))
 })
@@ -385,7 +391,7 @@ app.post('/api/uploads', async (c) => {
     })
     if (!verdict.allowed) {
       console.warn('upload rejected by moderation', user.id, verdict.reason)
-      throw new ApiError(422, 'content_rejected')
+      throw imageRejection(verdict.reason)
     }
   }
   const id = createId('upl')

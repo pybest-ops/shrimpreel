@@ -9,7 +9,7 @@ export function toolEntry(tool: CatalogTool, c: Content, locale: Locale) {
     : billing.type === 'fixed' ? c.generator.creditsLabel(billing.credits)
     : billing.type === 'tiers' ? c.catalog.from(Math.min(...billing.tiers.map((tier) => tier.credits)))
     : (billing.minCredits ?? 0) > billing.creditsPerMinute ? c.catalog.from(billing.minCredits!) : c.generator.perMinute(billing.creditsPerMinute)
-  return { href: toolHref(tool, locale), label: copy.name, description: copy.tagline, price, free }
+  return { id, href: toolHref(tool, locale), label: copy.name, description: copy.tagline, price, free }
 }
 
 // 工具目录完整列出两组，菜单和页脚各自截取推荐项。

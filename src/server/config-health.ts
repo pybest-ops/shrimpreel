@@ -40,7 +40,7 @@ export const REQUIRED_BINDINGS = [
 ] as const
 
 // 可选绑定：只有用到对应功能时才需要（OUTPUT_MODERATION=frames 需要 MEDIA_TRANSFORM）
-export const OPTIONAL_BINDINGS = ['MEDIA_TRANSFORM'] as const
+export const OPTIONAL_BINDINGS = ['MEDIA_TRANSFORM', 'AI', 'IMAGES'] as const
 
 export function isWeakSessionSecret(secret: string) {
   return secret.length < 32 || secret === EXAMPLE_SESSION_SECRET
@@ -59,7 +59,7 @@ const VIDEO_SECRETS: Record<string, string[]> = {
   // 子站自定义工具服务商（src/tool/provider.ts）：所需密钥由子站按实际推理接口自行配置
   tool: [],
 }
-const MODERATION_SECRETS: Record<string, string[]> = { openai: ['OPENAI_API_KEY'], none: [] }
+const MODERATION_SECRETS: Record<string, string[]> = { clef: [], openai: ['OPENAI_API_KEY'], none: [] }
 const PLACEHOLDER_HOSTS = /(^|\.)(example\.(com|org|net)|localhost)$|^127\.|SUBDOMAIN/i
 
 const text = (value: string | undefined) => value?.replace(/^\uFEFF+/, '').trim() ?? ''
@@ -174,9 +174,11 @@ export function checkConfig(input: ConfigInput): ConfigIssue[] {
 
   const moderation = vars('MODERATION_PROVIDER')
   if (moderation === 'mock') error('MODERATION_PROVIDER', 'MODERATION_PROVIDER=mock：生产环境上传图片一律返回 503')
-  else if (!MODERATION_SECRETS[moderation]) error('MODERATION_PROVIDER', `未知的 MODERATION_PROVIDER=${moderation || '(空)'}，可选 openai、none`)
+  else if (!MODERATION_SECRETS[moderation]) error('MODERATION_PROVIDER', `未知的 MODERATION_PROVIDER=${moderation || '(空)'}，可选 clef、openai、none`)
   else if (moderation === 'none') warn('MODERATION_PROVIDER', 'MODERATION_PROVIDER=none：上传图片不做审核')
-  else requireSecrets(MODERATION_SECRETS[moderation], '图片审核')
+  else if (moderation === 'clef' && (!input.bindings.includes('AI') || !input.bindings.includes('IMAGES'))) {
+    error('bindings', 'Cloudflare Clef 图片审核需要 AI 和 IMAGES 绑定')
+  } else requireSecrets(MODERATION_SECRETS[moderation], '图片审核')
 
   // 成片输出审核：frames 要有 Media Transformations 绑定；off 时只有输入照片审核，成片不检查
   const outputModeration = vars('OUTPUT_MODERATION') || 'off'

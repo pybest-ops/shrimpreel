@@ -131,7 +131,7 @@ HowTo 富结果 Google 已下线，所以三步流程只用语义化有序列表
 - **SSR**：所有公开页的 title/meta/canonical/JSON-LD/正文和双语页面的 hreflang 都在首次 HTML 中，不依赖 JS。e2e 验证中英文首页水合无报错，并验证客户端路由切换后 head 同步更新（canonical 不残留上一页、JSON-LD 跟随页面）。
 - **canonical / hreflang**：基于 `site.domain` 生成，自指 + `en`/`zh`/`x-default`，与 sitemap 中的 `xhtml:link` 一致。
 - **内链**：导航和页脚链接到各自的内容目录，每个目录列出本栏全部文章，页脚另列前 3 篇；文章页有可见面包屑（首页 → 指南 → 文章）和"相关指南"（默认取同一栏目最近更新的其他文章，可用 `related` 指定）。FAQ 答案（`faq.items[].guide`）、价格页和联系页也链到文章或 `/guides`，锚文本用与文章标题不同的长尾词。双语页面的语言切换是带 `hreflang` 的普通链接，在页脚渲染，爬虫可跟随。
-- **索引控制**：dashboard、checkout、sign-in、admin 带 noindex；`robots.txt` 只在 `APP_ENV=production` 放开，预览环境整站禁止抓取。
+- **索引控制**：dashboard、checkout、admin 带 noindex；`robots.txt` 只在 `APP_ENV=production` 放开，预览环境整站禁止抓取。
 - **结构化数据**：`src/lib/seo.ts` 统一生成，`<` 转义防止提前闭合 script。不编造 aggregateRating/review（违反 [Google 评价摘要政策](https://developers.google.com/search/docs/appearance/structured-data/review-snippet#guidelines)），有真实评价后再加。
 - **IndexNow**：`site.seo.indexNowKey` 非空时站点在 `/<key>.txt` 返回 key；`npm run seo:indexnow` 默认只打印 URL，`--submit` 才提交。Google 不支持 IndexNow，用 Search Console。
 - **性能**：示例视频 `preload="metadata"` + poster + 固定宽高比容器（无 CLS），进入视口才播放；单个示例视频约 100 KB。`public/_headers` 给带哈希的 `/assets/*` 一年 immutable 缓存，`/demo/*`、`/og.png` 缓存 7 天。文案按语言拆包，浏览器只下载当前语言。

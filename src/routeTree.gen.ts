@@ -34,7 +34,6 @@ import { Route as Char123LocaleChar125PricingRouteImport } from './routes/{-$loc
 import { Route as Char123LocaleChar125PrivacyPolicyRouteImport } from './routes/{-$locale}/privacy-policy'
 import { Route as Char123LocaleChar125RefundPolicyRouteImport } from './routes/{-$locale}/refund-policy'
 import { Route as Char123LocaleChar125ReportRouteImport } from './routes/{-$locale}/report'
-import { Route as Char123LocaleChar125SignInRouteImport } from './routes/{-$locale}/sign-in'
 import { Route as Char123LocaleChar125TermsOfServiceRouteImport } from './routes/{-$locale}/terms-of-service'
 import { Route as Char123LocaleChar125ToolsRouteImport } from './routes/{-$locale}/tools'
 import { Route as Char123LocaleChar125UseCasesRouteImport } from './routes/{-$locale}/use-cases'
@@ -191,12 +190,6 @@ const Char123LocaleChar125ReportRoute =
     path: '/report',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
-const Char123LocaleChar125SignInRoute =
-  Char123LocaleChar125SignInRouteImport.update({
-    id: '/sign-in',
-    path: '/sign-in',
-    getParentRoute: () => Char123LocaleChar125RouteRoute,
-  } as any)
 const Char123LocaleChar125TermsOfServiceRoute =
   Char123LocaleChar125TermsOfServiceRouteImport.update({
     id: '/terms-of-service',
@@ -326,7 +319,6 @@ export interface FileRoutesByFullPath {
   '/{-$locale}/privacy-policy': typeof Char123LocaleChar125PrivacyPolicyRoute
   '/{-$locale}/refund-policy': typeof Char123LocaleChar125RefundPolicyRoute
   '/{-$locale}/report': typeof Char123LocaleChar125ReportRoute
-  '/{-$locale}/sign-in': typeof Char123LocaleChar125SignInRoute
   '/{-$locale}/terms-of-service': typeof Char123LocaleChar125TermsOfServiceRoute
   '/{-$locale}/tools': typeof Char123LocaleChar125ToolsRoute
   '/{-$locale}/use-cases': typeof Char123LocaleChar125UseCasesRoute
@@ -369,7 +361,6 @@ export interface FileRoutesByTo {
   '/{-$locale}/privacy-policy': typeof Char123LocaleChar125PrivacyPolicyRoute
   '/{-$locale}/refund-policy': typeof Char123LocaleChar125RefundPolicyRoute
   '/{-$locale}/report': typeof Char123LocaleChar125ReportRoute
-  '/{-$locale}/sign-in': typeof Char123LocaleChar125SignInRoute
   '/{-$locale}/terms-of-service': typeof Char123LocaleChar125TermsOfServiceRoute
   '/{-$locale}/tools': typeof Char123LocaleChar125ToolsRoute
   '/{-$locale}/use-cases': typeof Char123LocaleChar125UseCasesRoute
@@ -416,7 +407,6 @@ export interface FileRoutesById {
   '/{-$locale}/privacy-policy': typeof Char123LocaleChar125PrivacyPolicyRoute
   '/{-$locale}/refund-policy': typeof Char123LocaleChar125RefundPolicyRoute
   '/{-$locale}/report': typeof Char123LocaleChar125ReportRoute
-  '/{-$locale}/sign-in': typeof Char123LocaleChar125SignInRoute
   '/{-$locale}/terms-of-service': typeof Char123LocaleChar125TermsOfServiceRoute
   '/{-$locale}/tools': typeof Char123LocaleChar125ToolsRoute
   '/{-$locale}/use-cases': typeof Char123LocaleChar125UseCasesRoute
@@ -464,7 +454,6 @@ export interface FileRouteTypes {
     | '/{-$locale}/privacy-policy'
     | '/{-$locale}/refund-policy'
     | '/{-$locale}/report'
-    | '/{-$locale}/sign-in'
     | '/{-$locale}/terms-of-service'
     | '/{-$locale}/tools'
     | '/{-$locale}/use-cases'
@@ -507,7 +496,6 @@ export interface FileRouteTypes {
     | '/{-$locale}/privacy-policy'
     | '/{-$locale}/refund-policy'
     | '/{-$locale}/report'
-    | '/{-$locale}/sign-in'
     | '/{-$locale}/terms-of-service'
     | '/{-$locale}/tools'
     | '/{-$locale}/use-cases'
@@ -553,7 +541,6 @@ export interface FileRouteTypes {
     | '/{-$locale}/privacy-policy'
     | '/{-$locale}/refund-policy'
     | '/{-$locale}/report'
-    | '/{-$locale}/sign-in'
     | '/{-$locale}/terms-of-service'
     | '/{-$locale}/tools'
     | '/{-$locale}/use-cases'
@@ -756,13 +743,6 @@ declare module '@tanstack/react-router' {
       path: '/report'
       fullPath: '/{-$locale}/report'
       preLoaderRoute: typeof Char123LocaleChar125ReportRouteImport
-      parentRoute: typeof Char123LocaleChar125RouteRoute
-    }
-    '/{-$locale}/sign-in': {
-      id: '/{-$locale}/sign-in'
-      path: '/sign-in'
-      fullPath: '/{-$locale}/sign-in'
-      preLoaderRoute: typeof Char123LocaleChar125SignInRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
     '/{-$locale}/terms-of-service': {
@@ -971,7 +951,6 @@ interface Char123LocaleChar125RouteRouteChildren {
   Char123LocaleChar125PrivacyPolicyRoute: typeof Char123LocaleChar125PrivacyPolicyRoute
   Char123LocaleChar125RefundPolicyRoute: typeof Char123LocaleChar125RefundPolicyRoute
   Char123LocaleChar125ReportRoute: typeof Char123LocaleChar125ReportRoute
-  Char123LocaleChar125SignInRoute: typeof Char123LocaleChar125SignInRoute
   Char123LocaleChar125TermsOfServiceRoute: typeof Char123LocaleChar125TermsOfServiceRoute
   Char123LocaleChar125ToolsRoute: typeof Char123LocaleChar125ToolsRoute
   Char123LocaleChar125UseCasesRoute: typeof Char123LocaleChar125UseCasesRoute
@@ -1000,7 +979,6 @@ const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChil
     Char123LocaleChar125RefundPolicyRoute:
       Char123LocaleChar125RefundPolicyRoute,
     Char123LocaleChar125ReportRoute: Char123LocaleChar125ReportRoute,
-    Char123LocaleChar125SignInRoute: Char123LocaleChar125SignInRoute,
     Char123LocaleChar125TermsOfServiceRoute:
       Char123LocaleChar125TermsOfServiceRoute,
     Char123LocaleChar125ToolsRoute: Char123LocaleChar125ToolsRoute,
