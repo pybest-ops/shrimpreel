@@ -46,6 +46,11 @@ const POLL_MS = 3000
 
 // styleId / onStyleChange：首页把风格状态提到外面，让 hero 标签和生成器同步；不传时生成器自己管
 // sampleRequest：外部（如 Examples 对比区）点击“试这个示例”时，传入递增 seq 触发把示例文件装入工作台走真实生成流程
+function newClientRequestId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  return `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`
+}
+
 export function Generator({
   locked = false,
   matchDraft = locked,
@@ -110,6 +115,8 @@ export function Generator({
   const pickTarget = useRef<PickTarget>('main')
   // 每张照片只上传一次：登录后自动上传和点生成时补传共用同一个请求
   const inflight = useRef(new Map<File, Promise<string>>())
+  // 同一组生成请求的客户端幂等键：网络丢包后重试复用，改变输入/模式/规格或成功后重置
+  const clientRequestIdRef = useRef<string | null>(null)
   const photo = photos[0]
   // 当前风格需要的照片都已选好
   const photosReady = photos.slice(0, need).every((p) => p !== null)
@@ -435,6 +442,8 @@ export function Generator({
     if (!photo || required.some((p) => p === null)) return setError('invalid_upload')
     setError(null)
     setSubmitting(true)
+    const requestId = clientRequestIdRef.current ?? newClientRequestId()
+    clientRequestIdRef.current = requestId
     try {
       // 还没上传的槽先传；uploadIds 的顺序 = 左、右
       const uploadIds: string[] = []
@@ -453,6 +462,7 @@ export function Generator({
             fileName: photo.file.name,
             locale,
             consent: site.features.consentCheckbox ? consent : true,
+            clientRequestId: requestId,
           }
         : {
             uploadIds,
@@ -461,8 +471,10 @@ export function Generator({
             styleId,
             locale,
             consent: site.features.consentCheckbox ? consent : true,
+            clientRequestId: requestId,
           }
       const data = await api<{ generation: Generation }>('/api/generations', { json: payload })
+      clientRequestIdRef.current = null
       track('generate_video', {
         style_id: isToolMode ? currentMode.id : styleId,
         duration_id: isToolMode ? (modeBilling?.tierId ?? currentMode.id) : duration.id,
@@ -484,12 +496,17 @@ export function Generator({
   }
 
   function reset() {
+    clientRequestIdRef.current = null
     setGeneration(null)
     setError(null)
   }
 
   const busy = uploading > 0 || submitting || loadingSampleId !== null || (generation !== null && isActiveGeneration(generation))
   // 手机提交后让任务状态和下载操作进入视口
+  useEffect(() => {
+    clientRequestIdRef.current = null
+  }, [photos[0]?.file, photos[1]?.file, modeId, tierId, styleId, durationId])
+
   useEffect(() => {
     if (generation && matchMedia('(max-width: 900px)').matches) {
       rootRef.current?.querySelector('.studio-stage')?.scrollIntoView({ block: 'start' })

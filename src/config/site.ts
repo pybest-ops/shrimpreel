@@ -18,8 +18,9 @@ export const site = {
   keyword: 'ClearFrame',
   brandName: 'ClearFrame AI',
   logoMark: 'CF',
-  // 用户端图标，留空时用品牌缩写
+  // 用户端图标，留空时用品牌缩写；appleTouchIcon 为可选 iOS 桌面图标（如 '/apple-touch-icon.png'）
   logoImage: '/favicon.svg',
+  appleTouchIcon: null as string | null,
   domain: 'example.com',
   supportEmail: 'support@example.com',
   // 社媒平台名称（可选，用于趋势标签等）

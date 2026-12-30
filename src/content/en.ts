@@ -363,6 +363,7 @@ export function en(s: S) {
       save: (percent: number) => `Save ${percent}%`,
       buy: 'Buy credits',
       buying: 'Opening checkout…',
+      returnedNotice: 'If you didn’t complete payment, no charge was made. You can continue whenever you’re ready.',
       // 后台“暂停收款”打开时代替购买按钮和价格说明
       paused: 'Payments opening soon',
       pausedNote: 'We’re finishing setup with our payment partner, so purchases aren’t open yet. Check back soon.',
@@ -669,6 +670,9 @@ export function en(s: S) {
       orderId: 'Order ID',
       start: 'Start creating',
       backToPricing: 'Back to pricing',
+      signInButton: 'Sign in to check order',
+      refreshStatus: 'Refresh status',
+      timeoutBody: 'Confirmation is taking longer than expected. Save your order ID below and tap refresh, or contact support if credits don’t appear.',
       mockTitle: 'Test checkout',
       mockBody: 'This is the local mock payment provider. Nothing is charged.',
       mockPay: 'Simulate successful payment',

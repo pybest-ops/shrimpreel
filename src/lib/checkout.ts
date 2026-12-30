@@ -5,6 +5,8 @@ import { track } from '#/lib/attribution'
 import { useLocale } from '#/lib/i18n'
 import { useSession } from '#/lib/session'
 
+let lastReturnTrackAt = 0
+
 // 价格页和生成器共用的下单逻辑：未登录直接弹登录窗（登录后自动继续下单），已登录 POST /api/checkout 后跳收银台
 export function useCheckout() {
   const locale = useLocale()
@@ -12,19 +14,27 @@ export function useCheckout() {
   const [pending, setPending] = useState<string | null>(null)
   const [pendingPackage, setPendingPackage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [returnedFromCheckout, setReturnedFromCheckout] = useState(false)
 
-  // 从收银台按返回键回来时页面走 bfcache 恢复，pending 会被原样还原导致按钮一直 disabled；
-  // 成功路径靠跳转离开页面清不掉它，只能在 pageshow(persisted) 时重置
+  // 从收银台按返回键回来时页面走 bfcache 恢复，重置 pending 防止按钮卡死，并提示未产生扣款
   useEffect(() => {
     const onPageshow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        setPending(null)
-        setError(null)
+      if (pending === null && !event.persisted) return
+      const wasPending = pending !== null
+      setPending(null)
+      setError(null)
+      if (wasPending) {
+        setReturnedFromCheckout(true)
+        const now = Date.now()
+        if (now - lastReturnTrackAt > 1000) {
+          lastReturnTrackAt = now
+          track('checkout_return', {})
+        }
       }
     }
     window.addEventListener('pageshow', onPageshow)
     return () => window.removeEventListener('pageshow', onPageshow)
-  }, [])
+  }, [pending])
 
   // 登录弹窗里完成登录后，自动继续刚才点击的套餐下单
   useEffect(() => {
@@ -53,6 +63,7 @@ export function useCheckout() {
       openSignIn()
       return
     }
+    setReturnedFromCheckout(false)
     setError(null)
     setPending(packageId)
     const pack = site.packages.find((p) => p.id === packageId) ?? site.plans.find((p) => p.id === packageId)
@@ -72,5 +83,5 @@ export function useCheckout() {
     }
   }
 
-  return { buy, pending, error, checkoutPaused, paused, loading }
+  return { buy, pending, error, checkoutPaused, paused, loading, returnedFromCheckout }
 }

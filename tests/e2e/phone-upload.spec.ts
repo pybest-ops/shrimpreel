@@ -160,7 +160,7 @@ test('手机传图接口边界：未知 token、伪装成图片的文本、一�
   const unknown = 'A'.repeat(43)
   const send = (token: string, file: { name: string; mimeType: string; buffer: Buffer }) =>
     request.post('/api/handoff/photo', { headers: { origin: ORIGIN }, multipart: { token, file } })
-  const take = (token: string) => post(request, '/api/handoff/take', { token })
+  const take = (token: string, takeToken?: string) => post(request, '/api/handoff/take', takeToken ? { token, takeToken } : { token })
 
   expect((await send(unknown, jpeg)).status()).toBe(410)
   const missing = await take(unknown)
@@ -168,27 +168,29 @@ test('手机传图接口边界：未知 token、伪装成图片的文本、一�
   expect((await missing.json()).error).toBe('handoff_expired')
   expect((await take('x')).status()).toBe(410)
 
-  const created = await json<{ token: string; expiresAt: string; expiresInMs: number }>(post(request, '/api/handoff'))
+  const created = await json<{ token: string; takeToken: string; expiresAt: string; expiresInMs: number }>(post(request, '/api/handoff'))
   expect(Date.parse(created.expiresAt) - Date.now()).toBeGreaterThan(9 * 60_000)
   expect(created.expiresInMs).toBe(10 * 60_000)
+  // 缺少 takeToken 时被拒绝（二维码 token 不能直接取图）
+  expect((await take(created.token)).status()).toBe(403)
   // 还在等待
-  expect((await take(created.token)).status()).toBe(204)
+  expect((await take(created.token, created.takeToken)).status()).toBe(204)
 
   // 文本冒充 JPEG：按文件头判断，拒绝；二维码仍可用
   const fake = await send(created.token, { name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not an image at all') })
   expect(fake.status()).toBe(415)
-  expect((await take(created.token)).status()).toBe(204)
+  expect((await take(created.token, created.takeToken)).status()).toBe(204)
 
   expect((await send(created.token, jpeg)).status()).toBe(201)
   // 同一 token 不能传第二张
   expect((await send(created.token, jpeg)).status()).toBe(409)
 
-  const taken = await take(created.token)
+  const taken = await take(created.token, created.takeToken)
   expect(taken.status()).toBe(200)
   expect(taken.headers()['content-type']).toBe('image/jpeg')
   expect(taken.headers()['cache-control']).toBe('no-store')
   expect((await taken.body()).equals(photo)).toBe(true)
   // 一次性：取走后再取 410，再传仍是“已用过”
-  expect((await take(created.token)).status()).toBe(410)
+  expect((await take(created.token, created.takeToken)).status()).toBe(410)
   expect((await send(created.token, jpeg)).status()).toBe(409)
 })

@@ -313,6 +313,7 @@ export function zh(s: S): Content {
       save: (percent: number) => `省 ${percent}%`,
       buy: '购买积分',
       buying: '正在打开支付页…',
+      returnedNotice: '如果你没有完成付款，不会产生扣款。准备好后可以随时继续。',
       paused: '支付即将开放',
       pausedNote: '我们正在和支付合作方完成开通，暂时还不能购买，请稍后再来。',
       // 单积分价格按实际收费周期计算，四位小数为近似展示值。
@@ -606,6 +607,9 @@ export function zh(s: S): Content {
       orderId: '订单号',
       start: '开始制作',
       backToPricing: '返回价格页',
+      signInButton: '登录后查看订单',
+      refreshStatus: '刷新订单状态',
+      timeoutBody: '确认时间比平时稍长。请保存下方订单号并点击刷新，如仍未到账请联系客服。',
       mockTitle: '测试收银台',
       mockBody: '这是本地 mock 支付通道，不会产生任何扣款。',
       mockPay: '模拟支付成功',

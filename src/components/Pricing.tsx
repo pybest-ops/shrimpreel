@@ -67,7 +67,7 @@ export function Pricing({ headingLevel = 3, sharedBenefits = false }: { headingL
   // 标题层级随所在页面适配：独立 /pricing 页顶层是 h1，分组用 h2、卡片用 h3；首页区块顶层是 h2，分组用 h3、卡片用 h4
   const GroupHeading = headingLevel === 2 ? 'h2' : 'h3'
   const CardHeading = sellingPlans.length ? (headingLevel === 2 ? 'h3' : 'h4') : GroupHeading
-  const { buy, pending, error, checkoutPaused, paused, loading } = useCheckout()
+  const { buy, pending, error, checkoutPaused, paused, loading, returnedFromCheckout } = useCheckout()
   const { config } = useSession()
   // 跟随后台当前收款渠道，未加载或暂停收款时不承诺可用的支付方式。
   const provider = config?.paymentProvider
@@ -104,6 +104,11 @@ export function Pricing({ headingLevel = 3, sharedBenefits = false }: { headingL
       {checkoutPaused ? (
         <p role="status" className="mx-auto max-w-2xl rounded-xl bg-amber-100 px-4 py-3 text-center text-sm text-amber-900 dark:bg-amber-900/40 dark:text-amber-200" data-testid="checkout-paused">
           {p.pausedNote}
+        </p>
+      ) : null}
+      {returnedFromCheckout ? (
+        <p role="status" className="mx-auto max-w-2xl rounded-xl border border-line bg-bg-soft px-4 py-3 text-center text-sm text-fg" data-testid="checkout-returned">
+          {p.returnedNotice}
         </p>
       ) : null}
       {sellingPlans.length ? (
@@ -146,10 +151,10 @@ export function Pricing({ headingLevel = 3, sharedBenefits = false }: { headingL
               <CardHeading className="font-display text-2xl">{info.name}</CardHeading>
               <p className="mt-1 text-sm text-muted">{info.tagline}</p>
               <p className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="font-display text-4xl">{formatPrice(pack.priceCents, pack.currency)}</span>
+                <span className="font-display text-4xl tabular-nums">{formatPrice(pack.priceCents, pack.currency)}</span>
                 {anchor ? (
                   <>
-                    <s className="text-lg text-muted" data-testid={`anchor-${pack.id}`}>
+                    <s className="text-lg text-muted tabular-nums" data-testid={`anchor-${pack.id}`}>
                       <span className="sr-only">{p.was} </span>
                       {formatPrice(anchor.cents, pack.currency)}
                     </s>
@@ -157,7 +162,7 @@ export function Pricing({ headingLevel = 3, sharedBenefits = false }: { headingL
                   </>
                 ) : null}
               </p>
-              <p className="mt-1 text-sm font-semibold">{p.credits(pack.credits)}</p>
+              <p className="mt-1 text-sm font-semibold tabular-nums">{p.credits(pack.credits)}</p>
               <p className="text-xs text-muted" data-testid={`package-unit-price-${pack.id}`}>{p.perCredit(formatCreditPrice(pack.priceCents, pack.credits, pack.currency))}</p>
               {site.tool.outputKind === 'image' && TOOL_MODES.every((m) => m.billing.type === 'fixed') ? (
                 <div className="pack-capacity mt-4 grid gap-1.5 text-sm" data-testid={`package-estimate-${pack.id}`}>

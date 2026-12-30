@@ -30,9 +30,11 @@ function CheckoutSuccessPage() {
   const t = c.checkout
   const lp = useLocalePath()
   const { order: orderId } = Route.useSearch()
-  const { user, loading, refresh } = useSession()
+  const { user, loading, refresh, openSignIn } = useSession()
   const [order, setOrder] = useState<Order | null>(null)
   const [slow, setSlow] = useState(false)
+  const [timedOut, setTimedOut] = useState(false)
+  const [retryRound, setRetryRound] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   // webhook 可能比用户跳回来晚，轮询直到订单进入终态
@@ -43,6 +45,8 @@ function CheckoutSuccessPage() {
     let reconciles = 0
     const startedAt = Date.now()
     const path = `/api/orders/${encodeURIComponent(orderId)}`
+    setTimedOut(false)
+    setError(null)
     async function poll() {
       try {
         const due = reconciles < RECONCILE_AT_MS.length && Date.now() - startedAt >= RECONCILE_AT_MS[reconciles]
@@ -65,6 +69,7 @@ function CheckoutSuccessPage() {
       const elapsed = Date.now() - startedAt
       if (elapsed > SLOW_AFTER_MS) setSlow(true)
       if (elapsed < STOP_AFTER_MS) timer = setTimeout(poll, POLL_MS)
+      else setTimedOut(true)
     }
     void poll()
     return () => {
@@ -73,7 +78,7 @@ function CheckoutSuccessPage() {
     }
     // user 对象在 refresh 后会变化，只依赖 id 避免重复轮询
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderId, user?.id])
+  }, [orderId, user?.id, retryRound])
 
   const paid = order?.status === 'paid'
   const failed = order && (order.status === 'failed' || order.status === 'canceled')
@@ -85,7 +90,7 @@ function CheckoutSuccessPage() {
   return (
     <div className="container-page grid max-w-lg place-items-center py-24">
       <div className="card w-full space-y-5 p-8 text-center" data-testid="checkout-result" data-status={order?.status ?? 'loading'}>
-        {/* 未登录不会发起轮询，必须落到下面的登录提示，否则一直转圈（会话过期、换域名回跳时会遇到） */}
+        {/* 未登录不会发起轮询，必须落到下面的登录提示并提供登录入口，否则会话过期时用户无路可走 */}
         {loading || (user && !order && !error) ? (
           <>
             <Spinner className="mx-auto size-8" />
@@ -93,9 +98,19 @@ function CheckoutSuccessPage() {
             <p className="text-sm text-muted">{t.pendingBody}</p>
           </>
         ) : !user ? (
-          <p className="text-muted">{c.common.signInRequired}</p>
+          <>
+            <p className="text-muted">{c.common.signInRequired}</p>
+            <button type="button" className="btn-primary" onClick={() => openSignIn()}>
+              {t.signInButton}
+            </button>
+          </>
         ) : error ? (
-          <ErrorText code={error} />
+          <>
+            <ErrorText code={error} />
+            <button type="button" className="btn-ghost" onClick={() => setRetryRound((n) => n + 1)}>
+              {t.refreshStatus}
+            </button>
+          </>
         ) : paid ? (
           <>
             <CircleCheck className="mx-auto size-12 text-emerald-600" />
@@ -114,6 +129,19 @@ function CheckoutSuccessPage() {
             <LocalLink to="/pricing" className="btn-primary">
               {t.backToPricing}
             </LocalLink>
+          </>
+        ) : timedOut ? (
+          <>
+            <h1 className="font-display text-3xl">{t.pendingTitle}</h1>
+            <p className="text-sm text-muted">{t.timeoutBody}</p>
+            <div className="flex flex-wrap justify-center gap-3">
+              <button type="button" className="btn-primary" onClick={() => setRetryRound((n) => n + 1)}>
+                {t.refreshStatus}
+              </button>
+              <LocalLink to="/pricing" className="btn-ghost">
+                {t.backToPricing}
+              </LocalLink>
+            </div>
           </>
         ) : (
           <>

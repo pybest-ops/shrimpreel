@@ -4,6 +4,25 @@ Notable changes to the template. Derived sites pick them up with `git merge` fro
 
 中文说明在每条下方。
 
+## 2026-12-30
+
+### Security, billing concurrency hardening, checkout UX, and `DESIGN.md`
+
+- **Migration `0025_billing_hardening.sql`**: backported from upstream `0ccee7d` (renumbered after `0024_tool_outputs.sql`). Adds `credit_grants.pending_clawback`, `credit_grants.dispute_pending_clawback`, `generations.client_request_id` (with unique `(user_id, client_request_id)` index), and retention / `payment_events` query indexes.
+- **Billing & credits hardening**: pending clawbacks track only in-flight unrefunded generation allocations; `refundOrder`, `applyDispute` (`won`/`closed`), `applySubscriptionState`, and `grantDueSubscriptions` use CAS retries that propagate exhaustion errors; out-of-order refunds/disputes retain retry capability for subscriptions and unlinked `failed` orders; Stripe `fraud_warning` pending refunds stay `paid` until confirmed; `POST /api/generations` and `Generator` support request-level idempotency via `clientRequestId`; `handleDeadLetter` removes orphaned R2 outputs and `runScheduledMaintenance` isolates each step; daily backups prune expired archives even when today's backup fails.
+- **Security & privacy**: strip URL fragments and `email`/`order` params from GA4 `page_location` and disable GA4 on `/phone-upload`; strip query/hash & private paths in Umami proxy and Clarity; split phone handoff upload `token` vs desktop `takeToken` + `HttpOnly; SameSite=Strict` `handoff_sid` cookie with serialized panel init and atomic `taken` claim; enforce bounded body reads (`readTextBounded`), Yir SSRF/size checks, 50MP max image pixel check (`MAX_IMAGE_PIXELS`), `no-cache` on private/share media, and immediate admin revocation on `ADMIN_EMAILS` removal.
+- **Checkout UX, icons & `DESIGN.md`**: add `returnedFromCheckout` notice on bfcache return from checkout, add timeout refresh & sign-in fallback on `/checkout/success`, isolate orders/ledger errors on `/dashboard/billing`, add optional `site.appleTouchIcon` and sync JSON-LD `logo` with `site.logoImage`, and add `DESIGN.md` template registered in the site layer allowlist.
+
+Upgrading a site: merge upstream, add `pricing.returnedNotice`, `checkout.signInButton`, `checkout.refreshStatus`, and `checkout.timeoutBody` in `src/content/en.ts` / `zh.ts`, add optional `appleTouchIcon: null` in `src/config/site.ts`, and run `npm run db:migrate:remote` before deploying to apply `0025_billing_hardening.sql`.
+
+安全、账务并发加固、结账体验与 `DESIGN.md` 规范。
+- **迁移 `0025_billing_hardening.sql`**：定向移植自 upstream `0ccee7d`（顺延本地 `0024_tool_outputs.sql` 编号），新增 `credit_grants.pending_clawback`、`dispute_pending_clawback`、`generations.client_request_id`（含 `(user_id, client_request_id)` 唯一索引）及清理/对账索引。
+- **账务与并发状态机**：按在途未退分生成任务精准挂账待回收额度；退款、争议胜诉、订阅状态与年付补发全链路 CAS 重试且耗尽抛错触发重放；乱序退款/争议覆盖订阅与无凭证失败单；Stripe 欺诈预警 `pending` 退款不预退；生成接口与工作台支持 `clientRequestId` 请求级幂等；死信清理孤儿成片、定时维护按步骤隔离异常、每日备份失败时仍清理过期旧备份。
+- **安全与隐私**：GA4 剥离 fragment 与 `email`/`order` 参数并在 `/phone-upload` 全路径停载，Umami 代理与 Clarity 排除私有路径并剥离参数；手机扫码拆分上传/取图令牌并绑定 `HttpOnly; SameSite=Strict` 桌面 Cookie 及原子抢占领取；加固请求体/Yir 字节与 SSRF 上限、50MP 像素上限、私有/分享媒体 `no-cache`、`ADMIN_EMAILS` 移出即时撤权。
+- **结账体验、图标与设计规范**：收银台返回重置按钮并提示未扣款，结账成功页补充超时刷新与未登录入口，账单页订单与积分明细独立降级，新增可选 `site.appleTouchIcon` 并同步 JSON-LD `logo` 到 `site.logoImage`，新增 `DESIGN.md` 模板并加入站点层白名单。
+
+站点升级：合并后在 `src/content/en.ts`、`zh.ts` 补齐 `pricing.returnedNotice`、`checkout.signInButton`、`checkout.refreshStatus`、`checkout.timeoutBody`，在 `src/config/site.ts` 补 `appleTouchIcon: null`，**部署前先执行 `npm run db:migrate:remote` 应用 `0025_billing_hardening.sql`**。
+
 ## 2026-11-22
 
 ### Changed: costume styles can share source videos

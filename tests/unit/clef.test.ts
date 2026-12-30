@@ -71,7 +71,10 @@ describe('Cloudflare 图片审核', () => {
   it('手机传图拒绝时不写入 R2，也不删除待用凭证', async () => {
     const env = bindings({ ...safe, nudity_or_sexual: { noul: 1 } })
     const MEDIA = {
-      head: async (key: string) => key.endsWith('/pending') ? { customMetadata: { expiresAt: String(Date.now() + 60000) } } : null,
+      head: async (key: string) =>
+        key.endsWith('/pending')
+          ? { customMetadata: { expiresAt: String(Date.now() + 60000), takeHash: 'a'.repeat(64), sidHash: 'b'.repeat(64) } }
+          : null,
       put: vi.fn(), delete: vi.fn(),
     }
     const form = new FormData()

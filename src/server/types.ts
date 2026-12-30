@@ -128,6 +128,7 @@ export interface GenerationRow {
   shared_at: string | null
   consent_at: string | null // 生成时用户勾选同意的时间（旧数据为空）
   consent_text: string | null // 当时服务端取的同意文案原文
+  client_request_id?: string | null // 客户端生成请求幂等键（0025 新增）
   outputs_json?: string | null // 多模态单/多输出列表（StoredOutput[] JSON）
   input_meta_json?: string | null // 输入元数据（StoredInputMeta JSON）
 }

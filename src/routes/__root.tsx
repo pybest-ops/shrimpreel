@@ -69,6 +69,7 @@ export const Route = createRootRoute({
     links: [
       { rel: 'stylesheet', href: css },
       { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+      ...(site.appleTouchIcon ? [{ rel: 'apple-touch-icon', href: site.appleTouchIcon }] : []),
       // 预加载当前主题自托管字体，避免首屏字体切换闪烁
       ...(site.theme === 'clean'
         ? [{ rel: 'preload', href: cleanFont, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' as const }]
