@@ -14,9 +14,52 @@ export const ALERT_BUCKET_HOURS = 6
 // 不计入生成失败率的错误码：管理员手动判失败、举报下架、成片被输出审核拦下都不是系统问题
 const EXCLUDED_FAILURES = ['admin_failed', 'content_removed', 'output_moderation_rejected']
 
-// 视频服务商账户问题（没配密钥、密钥失效、余额或月度额度不足）：重试没用，要站长去服务商后台处理。
-// 任务已失败退积分，但之后的任务会一直失败，所以出现 1 个就告警，不等失败率
-export const PROVIDER_ACCOUNT_ERRORS = ['provider_not_configured', 'YIR_UNAUTHORIZED', 'YIR_INSUFFICIENT_BALANCE', 'YIR_SPEND_LIMIT_EXCEEDED', 'nanoapi_invalid_api_key', 'nanoapi_insufficient_balance', 'nanoapi_account_suspended', 'haomao_unauthorized', 'haomao_insufficient_balance', 'haomao_forbidden']
+// 大模型/服务商账户问题（没配密钥、密钥失效、余额或月度额度不足）：重试没用，要站长去服务商后台处理。
+// 覆盖 fal.ai、Replicate、自建 Modal GPU、XMax Live 及模板内置视频服务商；出现 1 个就告警，不等失败率
+export const PROVIDER_ACCOUNT_ERRORS = [
+  'provider_not_configured',
+  // fal.ai
+  'fal_config',
+  'fal_submit_401',
+  'fal_submit_402',
+  'fal_submit_403',
+  'fal_http_401',
+  'fal_http_402',
+  'fal_http_403',
+  'fal_status_401',
+  'fal_status_402',
+  'fal_status_403',
+  // Replicate
+  'replicate_submit_401',
+  'replicate_submit_402',
+  'replicate_submit_403',
+  'replicate_status_401',
+  'replicate_status_402',
+  'replicate_status_403',
+  // 自建 Modal GPU
+  'pro_audio_not_configured',
+  'omr_not_configured',
+  'modal_submit_401',
+  'modal_submit_402',
+  'modal_submit_403',
+  'modal_status_401',
+  'modal_status_402',
+  'modal_status_403',
+  // XMax Live
+  'live_provider_not_configured',
+  'xmax_auth_error',
+  'xmax_insufficient_balance',
+  // 内置视频服务商
+  'YIR_UNAUTHORIZED',
+  'YIR_INSUFFICIENT_BALANCE',
+  'YIR_SPEND_LIMIT_EXCEEDED',
+  'nanoapi_invalid_api_key',
+  'nanoapi_insufficient_balance',
+  'nanoapi_account_suspended',
+  'haomao_unauthorized',
+  'haomao_insufficient_balance',
+  'haomao_forbidden',
+]
 
 export const ALERT_RULES = {
   // 最近 1 小时完成的任务里失败 ≥ 3 个且占比 ≥ 30%（零星失败、大流量下的个别失败不报）
@@ -202,7 +245,7 @@ export async function collectHealthStats(env: Env, now: number, since?: string):
 // 发送失败只记日志（不带地址，地址里有 token），不影响邮件和其他告警。
 export async function notifyAlertChat(env: Env, alert: Alert, bucket: string) {
   const webhook = env.PAYMENT_NOTIFY_WEBHOOK_URL
-  if (!webhook) return
+  if (!webhook || !env.KV) return
   try {
     const key = `alert_chat:${alert.kind}:${bucket}`
     if (await env.KV.get(key)) return
@@ -211,6 +254,57 @@ export async function notifyAlertChat(env: Env, alert: Alert, bucket: string) {
     await postChatMessage(webhook, alertChatText(alert))
   } catch (error) {
     console.error('[alert] chat notify failed', alert.kind, error instanceof Error ? error.message : String(error))
+  }
+}
+
+// 遇到 fal / Replicate / 自建 Modal GPU 等账户级故障（401/402/403/未配置）时立即旁路发聊天群告警。
+// 纯旁路永不抛错，按 6 小时时间桶去重，避免刷屏也不影响主流程。
+export async function notifyProviderAccountIssue(env: Env, code: string, detail?: string, now = Date.now()) {
+  if (!PROVIDER_ACCOUNT_ERRORS.includes(code)) return
+  try {
+    const alert: Alert = {
+      kind: 'provider_account',
+      count: 1,
+      total: null,
+      windowMinutes: ALERT_RULES.provider_account.windowMinutes,
+      detail: detail ? `${code}: ${detail.slice(0, 200)}` : code,
+    }
+    console.error('[alert]', JSON.stringify(alert))
+    await notifyAlertChat(env, alert, alertBucket(now))
+  } catch (error) {
+    console.error('[alert] provider account notify failed', code, error instanceof Error ? error.message : String(error))
+  }
+}
+
+// 针对不落 generations 表的同步上游调用（fal 同步、Modal GPU、XMax 等），用 KV 做 1 小时滑窗计数，
+// 连续异常达到阈值（默认 3 次）触发聊天群告警；纯旁路永不抛错。
+export async function recordSyncUpstreamFailure(
+  env: Env,
+  scope: string,
+  detail: string,
+  options: { threshold?: number; now?: number } = {},
+) {
+  if (!env.PAYMENT_NOTIFY_WEBHOOK_URL || !env.KV) return
+  try {
+    const now = options.now ?? Date.now()
+    const threshold = options.threshold ?? ALERT_RULES.generation_failures.min
+    const hourBucket = new Date(now).toISOString().slice(0, 13)
+    const counterKey = `sync_fail:${scope}:${hourBucket}`
+    const prev = Number.parseInt((await env.KV.get(counterKey)) ?? '0', 10)
+    const count = (Number.isFinite(prev) ? prev : 0) + 1
+    await env.KV.put(counterKey, String(count), { expirationTtl: 7200 })
+    if (count < threshold) return
+    const alert: Alert = {
+      kind: 'generation_failures',
+      count,
+      total: count,
+      windowMinutes: ALERT_RULES.generation_failures.windowMinutes,
+      detail: `${scope}: ${detail.slice(0, 200)}`,
+    }
+    console.error('[alert]', JSON.stringify(alert))
+    await notifyAlertChat(env, alert, alertBucket(now))
+  } catch (error) {
+    console.error('[alert] sync failure notify failed', scope, error instanceof Error ? error.message : String(error))
   }
 }
 

@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { site } from '#/config/site'
-import { alertBucket, evaluateHealth, notifyAlertChat, type Alert, type HealthStats } from '#/server/alerts'
+import {
+  alertBucket,
+  evaluateHealth,
+  notifyAlertChat,
+  notifyProviderAccountIssue,
+  recordSyncUpstreamFailure,
+  type Alert,
+  type HealthStats,
+} from '#/server/alerts'
 import { renderEmail } from '#/server/email-templates'
 import { kvShim } from './d1-sqlite'
 
@@ -139,6 +147,37 @@ describe('notifyAlertChat', () => {
     await expect(notifyAlertChat(envOf(webhook), low(), '2026-10-20T06')).resolves.toBeUndefined()
     expect(log).toHaveBeenCalled()
     expect(JSON.stringify(log.mock.calls)).not.toContain('SECRET-TOKEN')
+    log.mockRestore()
+  })
+
+  it('notifyProviderAccountIssue 覆盖 fal/Replicate/Modal 账户异常且 6 小时桶去重', async () => {
+    const fetcher = setup()
+    const env = envOf(webhook)
+    const now = Date.parse('2026-10-20T08:00:00Z')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await notifyProviderAccountIssue(env, 'unknown_error', 'ignored', now)
+    expect(fetcher).not.toHaveBeenCalled()
+    await notifyProviderAccountIssue(env, 'modal_submit_402', 'Modal GPU quota exceeded', now)
+    await notifyProviderAccountIssue(env, 'replicate_submit_401', 'Invalid token', now)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    const body = JSON.parse(String((fetcher.mock.calls[0]![1] as RequestInit).body)) as { content: { text: string } }
+    expect(body.content.text).toContain('modal_submit_402')
+    log.mockRestore()
+  })
+
+  it('recordSyncUpstreamFailure 1 小时内达 3 次触发告警且同桶去重', async () => {
+    const fetcher = setup()
+    const env = envOf(webhook)
+    const now = Date.parse('2026-10-20T08:10:00Z')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await recordSyncUpstreamFailure(env, 'modal_gpu', 'HTTP 502', { now })
+    await recordSyncUpstreamFailure(env, 'modal_gpu', 'HTTP 502', { now })
+    expect(fetcher).not.toHaveBeenCalled()
+    await recordSyncUpstreamFailure(env, 'modal_gpu', 'HTTP 502', { now })
+    await recordSyncUpstreamFailure(env, 'modal_gpu', 'HTTP 502', { now })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    const body = JSON.parse(String((fetcher.mock.calls[0]![1] as RequestInit).body)) as { content: { text: string } }
+    expect(body.content.text).toContain('modal_gpu: HTTP 502')
     log.mockRestore()
   })
 })
