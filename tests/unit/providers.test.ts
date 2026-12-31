@@ -72,6 +72,25 @@ describe('fal 幂等键与异常终态处理', () => {
       retryable: false,
     })
   })
+
+  it('fal 提交保存 cancelUrl，并在 cancel() 时发送 PUT 取消上游任务止损', async () => {
+    const calls: Array<{ url: string; method?: string }> = []
+    vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+      calls.push({ url: String(url), method: init?.method })
+      return Response.json({
+        request_id: 'req_c1',
+        status_url: 'https://queue.fal.run/fal-ai/demo/requests/req_c1/status',
+        response_url: 'https://queue.fal.run/fal-ai/demo/requests/req_c1',
+        cancel_url: 'https://queue.fal.run/fal-ai/demo/requests/req_c1/cancel',
+      })
+    })
+    const provider = createFalProvider({ FAL_KEY: 'k' } as unknown as Env)
+    const input = { generationId: 'gen_c1', style: defaultStyle, durationSeconds: 6, imageUrls: ['https://a/1'], sourceVideoUrl: 'https://a/v', sourceVideoKey: 'k', webhookUrl: 'https://a/w', meta: {} }
+    const submitted = await provider.submit(input)
+    expect(submitted.meta.cancelUrl).toBe('https://queue.fal.run/fal-ai/demo/requests/req_c1/cancel')
+    await provider.cancel?.(submitted.requestId, submitted.meta)
+    expect(calls[1]).toEqual({ url: 'https://queue.fal.run/fal-ai/demo/requests/req_c1/cancel', method: 'PUT' })
+  })
 })
 
 describe('fal 多张照片', () => {

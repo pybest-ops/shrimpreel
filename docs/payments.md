@@ -149,7 +149,7 @@ SANDBOX_PROVIDER=stripe E2E_PORT=3200 npm run test:sandbox
 | --- | --- | --- | --- |
 | 成功卡 | `4242 4242 4242 4242`，`06/32`，CVC `123` | `4576 7500 0000 0110`，`12/30`，CVC `123` | `4242 4242 4242 4242`；积分包用例用 `4000 0000 0000 0077`（直接进可用余额，退款不会挂起）。任意未来日期和 CVC |
 | 拒付卡 | `4000 0000 0000 0002` | `4576 7500 0000 0220` | `4000 0000 0000 0002` |
-| 回跳 | 成功或失败都跳回 `return_url` | 付款成功后停在 Waffo 结果页（订阅显示 “Subscription successful”），点 Done 才跳回；拒付停在 Waffo 失败页，不跳回 | 成功跳回 `success_url`；拒付停在收银台提示被拒，可以换卡重试 |
+| 回跳 | 成功或失败都跳回 `return_url` | 新版一页收银台（`checkout-sandbox.waffo.ai` / `checkout.waffo.ai`）付款成功后自动跳回 `successUrl`；拒付停在 Waffo 失败提示，不跳回 | 成功跳回 `success_url`；拒付停在收银台提示被拒，可以换卡重试 |
 | 拒付后的订单 | 有 webhook 时转 failed，没有时保持 pending | 保持 pending（本站不处理 Waffo 的失败事件） | 保持 pending（session 仍可付款，24 小时后 `checkout.session.expired` 或超时取消） |
 | 退款 | 用例退 330 美分。从商户钱包扣，付款后约 4–5 分钟才入账，余额不足时返回 409，用例会跳过，稍后重跑 | 不进用例：异步（实测 12–22 分钟），每笔支付只能退一次 | 用例退 330 美分，`refund.created` 或 `refund.updated`（succeeded）到达后回收 |
 

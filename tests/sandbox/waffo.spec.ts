@@ -14,8 +14,8 @@ import {
   type SandboxSubscription,
 } from './sandbox'
 
-// Waffo test 模式：先到 pancake.waffo.ai 填邮箱和国家，再跳到 Waffo 收银台（顶层页面，不是 iframe）填卡
-const CHECKOUT_HOST = 'pancake.waffo.ai'
+// Waffo test 模式：新版一页收银台（checkout-sandbox.waffo.ai）
+const CHECKOUT_HOST = 'checkout-sandbox.waffo.ai'
 const CARD_OK = '4576750000000110'
 const CARD_DECLINED = '4576750000000220'
 const starter = site.packages.find((p) => p.id === 'starter')!
@@ -25,22 +25,28 @@ const monthly = site.plans.find((p) => p.id === 'monthly')!
 // 退款按比例回收积分由 tests/unit/refunds.test.ts 和 Dodo sandbox 的部分退款用例覆盖
 
 async function payOnWaffo(page: Page, card: string) {
-  // 邮箱由下单时的 buyerEmail 预填，国家默认 United States
-  await page.getByRole('button', { name: 'Continue' }).click()
-  await page.waitForURL(/\.waffo\.com\//, { timeout: 60_000 })
-  const pan = page.locator('input[name="payMethodProperties.card.pan"]')
+  await page.locator('#co-email').waitFor({ timeout: 30_000 })
+  // 页面按 IP 可能默认展示本地币种（如 TWD 仅露出街口支付），切回 USD 确保卡片支付渠道加载
+  const usdBtn = page.locator('button:visible', { hasText: 'USD' }).first()
+  if (await usdBtn.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)) {
+    await usdBtn.click()
+  }
+  const cardFrame = page.frameLocator('iframe[src*="sections=card"]')
+  const pan = cardFrame.locator('input[autocomplete="cc-number"]')
   await pan.waitFor({ timeout: 60_000 })
-  // 收银台加载完之前会重新渲染：先填的卡被清空，点 Pay 也不提交。所以填完确认值还在、点完确认进入处理中，不行就重来
+  const payBtn = page.locator('button:visible').filter({ hasText: /^(Pay|Subscribe)\b/ }).first()
+  await payBtn.waitFor({ timeout: 30_000 })
+
+  // 收银台 iframe 加载完前可能重渲染清空输入，确认卡号保留后再点提交
   await expect(async () => {
     await pan.fill(card)
-    await page.locator('input[name="payMethodProperties.card.expiry"]').fill('12/30')
-    await page.locator('input[name="payMethodProperties.card.cvv"]').fill('123')
-    await page.locator('input[name="payMethodProperties.card.name"]').fill('Sandbox Buyer')
-    await page.waitForTimeout(1000)
+    await cardFrame.locator('input[autocomplete="cc-exp"]').fill('12/30')
+    await cardFrame.locator('input[autocomplete="cc-csc"]').fill('123')
+    await cardFrame.locator('input[autocomplete="cc-name"]').fill('Sandbox Buyer')
+    await page.waitForTimeout(500)
     await expect(pan).not.toHaveValue('', { timeout: 1000 })
-    await page.locator('button[type=submit]').click()
-    await expect(page.getByText(/Processing|Payment (Successful|Failed)|Subscription successful/).first()).toBeVisible({ timeout: 10_000 })
-  }).toPass({ timeout: 90_000 })
+    await payBtn.click()
+  }).toPass({ timeout: 60_000 })
 }
 
 test.describe.serial('Waffo sandbox', () => {
@@ -53,15 +59,13 @@ test.describe.serial('Waffo sandbox', () => {
     await admin.dispose()
   })
 
-  test('测试卡付款：点 Done 跳回结果页显示到账，积分只入账一次，再次查单不重复入账', async ({ page }) => {
+  test('测试卡付款：自动跳回结果页显示到账，积分只入账一次，再次查单不重复入账', async ({ page }) => {
     await devLogin(page.request, uniqueEmail('sandbox-waffo'))
     const before = await credits(page.request)
 
     const orderId = await openCheckout(page, 'starter', CHECKOUT_HOST)
     await payOnWaffo(page, CARD_OK)
-    await expect(page.getByText('Payment Successful')).toBeVisible({ timeout: 120_000 })
-    // Waffo 付款成功后停在自己的结果页，点 Done 才跳回 successUrl
-    await page.getByText('Done', { exact: true }).click()
+    // 新版一页收银台付款成功后自动跳回 successUrl
     await expectResult(page, orderId, 'paid')
     await expect(page.getByTestId('checkout-result')).toContainText(String(starter.credits))
     expect(await credits(page.request)).toBe(before + starter.credits)
@@ -102,9 +106,6 @@ test.describe.serial('Waffo sandbox', () => {
 
     const orderId = await openCheckout(page, 'monthly', CHECKOUT_HOST)
     await payOnWaffo(page, CARD_OK)
-    // 订阅的成功页文案和一次性付款不同
-    await expect(page.getByText('Subscription successful')).toBeVisible({ timeout: 120_000 })
-    await page.getByText('Done', { exact: true }).click()
     await expectResult(page, orderId, 'paid')
     expect(await credits(page.request)).toBe(before + monthly.credits)
 

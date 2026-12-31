@@ -52,6 +52,17 @@ describe('jobs：多步任务进入下一步', () => {
     expect(row()).toEqual({ status: 'processing', provider_request_id: 'job_v', provider_meta: '{"stage":"video"}' })
     expect(sent).toEqual([])
   })
+
+  it('任务超时判失败时尽力调用 provider.cancel 止损上游计费', async () => {
+    const cancel = vi.fn(async () => {})
+    vi.mocked(getVideoProvider).mockReturnValue({ id: 'fal', submit: vi.fn(), status, cancel, costCents: () => 0 })
+    const old = new Date(Date.now() - 50 * 60_000).toISOString()
+    sqlite.prepare("UPDATE generations SET provider = 'fal', created_at = ?, updated_at = ? WHERE id = 'gen_1'").run(old, old)
+    status.mockResolvedValueOnce({ state: 'pending' })
+    await handleVideoJob(env, { kind: 'poll', generationId: 'gen_1' })
+    expect(sqlite.prepare('SELECT status, error_code FROM generations WHERE id = ?').get('gen_1')).toEqual({ status: 'failed', error_code: 'timeout' })
+    expect(cancel).toHaveBeenCalledWith('job_s', { stage: 'scene' })
+  })
 })
 
 describe('jobs：提交时按任务的风格找源视频', () => {

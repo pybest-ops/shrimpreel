@@ -33,6 +33,7 @@ export function createFalProvider(env: Env): VideoProvider {
         request_id?: string
         status_url?: string
         response_url?: string
+        cancel_url?: string
         detail?: unknown
       } | null
       if (!response.ok || !body?.request_id || !body.status_url || !body.response_url) {
@@ -42,9 +43,11 @@ export function createFalProvider(env: Env): VideoProvider {
           isRetryableStatus(response.status),
         )
       }
+      const cancelUrl =
+        body.cancel_url || (body.status_url.endsWith('/status') ? body.status_url.replace(/\/status$/, '/cancel') : undefined)
       return {
         requestId: body.request_id,
-        meta: { statusUrl: body.status_url, responseUrl: body.response_url },
+        meta: { statusUrl: body.status_url, responseUrl: body.response_url, ...(cancelUrl ? { cancelUrl } : {}) },
       }
     },
 
@@ -81,6 +84,23 @@ export function createFalProvider(env: Env): VideoProvider {
       }
       if (!result?.video?.url) return { state: 'failed', code: 'fal_no_video', message: 'fal result has no video url' }
       return { state: 'completed', output: { url: result.video.url } }
+    },
+
+    async cancel(_requestId, meta) {
+      if (!key) return
+      const statusUrl = String(meta.statusUrl ?? '')
+      const cancelUrl =
+        typeof meta.cancelUrl === 'string' && meta.cancelUrl
+          ? meta.cancelUrl
+          : statusUrl.endsWith('/status')
+            ? statusUrl.replace(/\/status$/, '/cancel')
+            : ''
+      if (!cancelUrl) return
+      await fetch(cancelUrl, {
+        method: 'PUT',
+        headers: { Authorization: `Key ${key}` },
+        signal: AbortSignal.timeout(5_000),
+      }).catch(() => {})
     },
 
     costCents: falCostCents,

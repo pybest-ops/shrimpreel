@@ -58,7 +58,7 @@ node scripts/new-site.mjs --keyword "<关键词>" --domain <域名> --keywords "
 
 - `packages`：积分包的积分数和价格。`id` 不要改，支付商商品映射（`*_PRODUCTS`）按 id 对应。
 - `durations`：时长档位和积分。源视频文件名在 `styles[].sources`（键 = 档位 id，文件名跟着风格 `id`），改了档位要同步每个风格的 `sources` 和 `seed/templates/` 的文件。
-- `video.falModel`、`video.costCentsPerVideoSecond`、`video.sourceFps`：换模型时三个一起核对，成本用来算毛利和告警。
+- `video.falModel`、`video.costCentsPerVideoSecond`、`video.sourceFps`：换模型时三个一起核对，成本用来算毛利和告警。若通过 `src/tool/provider.ts` 对接新模型（尤其是视频/超分/按像素计费模型），必须严格遵守 `AGENTS.md` 的「AI 模型接入与成本护栏」：输出分辨率/时长硬封顶（禁无上限倍率）、预处理产物二次校验尺寸、超时/取消主动调用上游 cancel 止损、扣费前向用户明示输出规格与预计耗时。
 - 风格的 `prompt` 和 `scene`（yir 两步走的首帧图和合成 prompt）：按趋势写清要保留什么、换成什么。
   - 照片主体默认只收一位成年人。简介要收宠物时，`scene.prompt` 和视频 `prompt` 都要写宠物分支：保持真动物，用自己的头、毛色、爪子和尾巴，后腿站立，不出现人手。每种风格用真实宠物照片各实测一条再在文案里承诺；效果差的风格（比如服装把宠物变成人形身体）在文案里如实写、不推荐。上传说明、同意框、条款和 FAQ 一起改。
 - 双人风格（可选）：`styles[].photos: 2`（第 1 张照片 = 源视频左边的人，第 2 张 = 右边）必须同时写 `provider: 'nanoapi'`；`styles[].durations` 是该风格自己的时长档位（id 全站唯一），此时 `sources`、`music` 的键用它们。
@@ -113,6 +113,6 @@ git grep -n "TODO(site)" -- src wrangler.jsonc
 2. `git diff --stat` 和简介里每个字段落到了哪里。
 3. 验证结果：每条命令和是否通过，seo:check 剩下的 warn。
 4. 剩余的 `TODO(site)`（第 7 步 `git grep` 的结果）。
-5. 上线前必须用户自己做的事（README“上新词流程”第 5–8 步）：创建 Cloudflare 资源并写回 id；把 vars 改成生产值（`APP_ENV=production`、`SITE_URL`、真实服务商、`ADMIN_EMAILS` 等，简介里记下的值一并列出）；`wrangler secret put` 各密钥；在支付商后台建商品；`npm run deploy`；上线后的 seo:check 和站长平台提交。
+5. 上线前必须用户自己做的事（README“上新词流程”第 5–8 步）：创建 Cloudflare 资源并写回 id；把 vars 改成生产值（`APP_ENV=production`、`SITE_URL`、真实服务商、`ADMIN_EMAILS` 等，简介里记下的值一并列出）；`wrangler secret put` 各密钥；在支付商后台建商品；`npm run deploy`；**若对接了新的云端 AI 模型，上线后立刻用 1 条真实高分辨率短素材跑通端到端链路，核对实际输出规格、耗时与服务商单次账单**；上线后的 seo:check 和站长平台提交。
 
 不提交、不推送、不部署，除非用户明确要求。

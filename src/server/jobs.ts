@@ -297,7 +297,9 @@ async function pollGeneration(env: Env, generation: GenerationRow) {
 
   if (status.state === 'pending') {
     if (minutesSince(generation.created_at) > JOB_TIMEOUT_MINUTES) {
-      await failGeneration(env, generation.id, 'timeout', 'Generation timed out')
+      if (await failGeneration(env, generation.id, 'timeout', 'Generation timed out')) {
+        await cancelUpstreamGeneration(env, generation)
+      }
       return
     }
     if (status.next) {
@@ -551,7 +553,9 @@ export async function runScheduledMaintenance(env: Env) {
 
     for (const generation of stuck.results) {
       if (generation.created_at < timeoutBefore) {
-        await failGeneration(env, generation.id, 'timeout', 'Generation timed out')
+        if (await failGeneration(env, generation.id, 'timeout', 'Generation timed out')) {
+          await cancelUpstreamGeneration(env, generation)
+        }
       } else if (generation.status === 'queued') {
         await enqueueJob(env, { kind: 'submit', generationId: generation.id })
       } else if (generation.provider_request_id) {
@@ -611,6 +615,17 @@ export async function runScheduledMaintenance(env: Env) {
     const reconciled = await reconcilePendingOrders(env)
     if (reconciled.checked) console.log('order reconcile sweep', reconciled)
   })
+}
+
+// 尽力通知上游取消已超时但可能仍在排队的任务，异常吞掉不阻断退款与巡检
+async function cancelUpstreamGeneration(env: Env, generation: GenerationRow) {
+  if (!generation.provider_request_id) return
+  try {
+    const provider = getVideoProvider(env, generation.provider)
+    await provider.cancel?.(generation.provider_request_id, parseMeta(generation.provider_meta))
+  } catch (error) {
+    console.warn('upstream cancel skipped', { generationId: generation.id, provider: generation.provider, error: String(error) })
+  }
 }
 
 function parseMeta(value: string | null): Record<string, unknown> {

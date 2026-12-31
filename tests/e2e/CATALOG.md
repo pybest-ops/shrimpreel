@@ -387,7 +387,7 @@ e2e 跑在本地 dev server 上，支付、视频、审核服务商都是 mock�
 - `dodo.spec.ts` › `部分退款：退款 webhook 到达后按比例回收积分，订单仍是 paid`（仅 `SANDBOX_WEBHOOK=1`）
 - `dodo.spec.ts` › `订阅：月付走真实收银台，webhook 激活订阅并发当月积分；取消续费和撤销同步到 Dodo，门户地址可打开，最后取消续费`（仅 `SANDBOX_WEBHOOK=1`）
   - 当期约一个月，周期来自 Dodo；当月积分的到期时间等于当期结束；取消、撤销后迟到的 `subscription.updated` 不把状态改回去，事件里没有 failed 或 mismatch。需要 API 密钥有 Subscriptions 写入。
-- `waffo.spec.ts` › `测试卡付款：点 Done 跳回结果页显示到账，积分只入账一次，再次查单不重复入账`
+- `waffo.spec.ts` › `测试卡付款：自动跳回结果页显示到账，积分只入账一次，再次查单不重复入账`
 - `waffo.spec.ts` › `拒付卡：Waffo 显示付款失败，查单不会把失败的付款当成到账，订单留在 pending`
 - `waffo.spec.ts` › `订阅：月付走真实收银台，webhook 激活订阅并发当月积分；门户地址可打开，取消续费后 Waffo 回 canceling`（仅 `SANDBOX_WEBHOOK=1`）
   - 首付事件是 `subscription.payment_succeeded`，只入账一次；状态事件校正周期后，当月积分的到期时间仍等于当期结束；`canResume` 为 false（撤销只能在门户里）；取消后收到 `subscription.canceling`，积分不变。

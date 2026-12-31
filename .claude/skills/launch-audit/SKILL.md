@@ -60,6 +60,7 @@ SMOKE_BASE_URL=https://<domain> npm run test:smoke 2>&1 | tee $D/smoke.log   # �
 | Search Console、Bing Webmaster 已验证并提交 sitemap | 问用户，或看 `site.seo` 里的验证码是否已填 |
 | IndexNow | key 文件可访问（第 2 节）；`npm run seo:indexnow -- --submit` 由用户决定何时跑 |
 | 真实小额付款 + 退款 | 用户用正式店铺买最便宜的积分包，再在后台退款；核对积分到账、回收和两封邮件。不要代替用户下单 |
+| AI 模型成本封顶与真机实测 | 核对 `AGENTS.md` 成本护栏（输出分辨率/时长硬封顶、预处理产物尺寸二次校验、超时/取消调用上游 cancel、免费入口日熔断），并对每个真实云端模型用 1 条短样本（如 5s 1080p）跑通线上全链路，实测输出规格、耗时与单次账单符合毛利预期 |
 | 划线原价和评价真实 | `site.packages[].anchorPriceCents` 是真实卖过的原价（欧盟按降价前 30 天内最低价算），不是编出来的高价；页面上的评价、使用人数都有真实来源 |
 | 支付商回调地址、收银台商户名 | 对照 README“第三方回调地址”；Dodo 上 live 前商户名改成品牌名 |
 | 发信域名已 Onboard、能收到邮件 | 后台 `/admin/emails` 有已发送的记录，或用户收到了付款邮件 |
